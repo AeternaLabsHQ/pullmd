@@ -93,6 +93,9 @@ test('base64 body: bytes are decoded, content type is unchanged', async () => {
   const out = await fetchViaUpstream(makeUpstream(), 'https://example.com/a.pdf', { fetch, log: logger() });
   assert.equal(Buffer.from(out.bytes).toString('latin1'), '%PDF-1.7');
   assert.equal(out.contentType, 'application/pdf');
+  // Own exact-size ArrayBuffer, not a view onto Node's shared Buffer pool.
+  assert.equal(out.bytes.byteOffset, 0);
+  assert.equal(out.bytes.buffer.byteLength, out.bytes.byteLength);
 });
 
 test('base64 body keeps the original parameters', async () => {
@@ -287,6 +290,16 @@ test('every invalid response fixture is bad_response', async () => {
       fetch: stub(() => jsonRes(doc)), log: logger(),
     }));
     assert.equal(out, 'bad_response', JSON.stringify(doc).slice(0, 80));
+  }
+});
+
+test('final_url that passes the contract regex but is unusable is bad_response', async () => {
+  for (const finalUrl of ['https://[', 'http://:80', 'http://x:99999999/', 'https://u:p@h/']) {
+    const log = logger();
+    const fetch = stub(() => jsonRes({ ...OK_BODY, final_url: finalUrl }));
+    assert.equal(await reason(fetchViaUpstream(makeUpstream(), 'https://example.com/a', { fetch, log })), 'bad_response', finalUrl);
+    assert.equal(log.lines.length, 1, finalUrl);
+    assert.ok(!log.lines[0].includes('u:p'), finalUrl);
   }
 });
 
