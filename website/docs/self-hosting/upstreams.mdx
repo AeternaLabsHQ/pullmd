@@ -337,7 +337,7 @@ With this file, the endpoint is `http://fetcher:8080/fetch`. The service publish
 
 ## Example: a service that drives a browser
 
-This service loads the page in an ordinary headless Chromium through [Playwright](https://playwright.dev/) and returns the rendered HTML as `utf8`. It honors `wait_for`, `wait_timeout_ms` and `mobile`, keeps the wait for `wait_for` within `timeout_ms`, and checks the bearer token when `UPSTREAM_TOKEN` is set. This listing was tested with Playwright 1.65.0 by calling it directly with a public page; its answer fits the contract. It wasn't run behind PullMD. It is a starting point, not a hardened service: like the reference service, it performs no address checks, so place it as described in [Network placement](#network-placement).
+This service loads the page in an ordinary headless Chromium through [Playwright](https://playwright.dev/) and returns the rendered HTML as `utf8`. It honors `wait_for`, `wait_timeout_ms` and `mobile`, keeps the wait for `wait_for` within `timeout_ms`, and checks the bearer token. Like the reference service, it refuses to start without `UPSTREAM_TOKEN` unless `UPSTREAM_ALLOW_NO_TOKEN=1` is set. This listing was tested with Playwright 1.65.0 by calling it directly with a public page; its answer fits the contract. It wasn't run behind PullMD. It is a starting point, not a hardened service: like the reference service, it performs no address checks, so place it as described in [Network placement](#network-placement).
 
 ```js
 // A fetch service that loads the page in a headless browser and returns the
@@ -349,6 +349,11 @@ import { chromium } from 'playwright';
 const PORT = Number(process.env.PORT) || 8080;
 const TOKEN = process.env.UPSTREAM_TOKEN || '';
 const MAX_BYTES = 10 * 1024 * 1024;
+
+if (!TOKEN && process.env.UPSTREAM_ALLOW_NO_TOKEN !== '1') {
+  console.error('UPSTREAM_TOKEN is not set. Set it, or set UPSTREAM_ALLOW_NO_TOKEN=1 to accept every caller (only on a closed network).');
+  process.exit(1);
+}
 
 const browser = await chromium.launch();
 process.on('SIGTERM', async () => {

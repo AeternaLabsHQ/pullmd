@@ -64,6 +64,7 @@ describe('matchRecipesAgainst with a trailing-dot hostname', () => {
     ['https://example.com./x', 'https://example.com/x'],
     ['https://www.example.com./x', 'https://www.example.com/x'],
     ['https://EXAMPLE.com./x', 'https://example.com/x'],
+    ['https://example.com../x', 'https://example.com/x'],
   ]) {
     it(`${dotted} matches like ${plain}`, () => {
       const viaDot = matchRecipesAgainst(recipes, new URL(dotted));
