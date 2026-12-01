@@ -55,7 +55,7 @@ Only the operator configures upstreams, in a file on the server. No request para
     [upstreams]   my-fetcher type=http_fetcher endpoint=http://127.0.0.1:8089/fetch on_challenge=true
     ```
 
-    The endpoint appears in this startup line only, never in error messages or `/api/status`.
+    The endpoint appears in this startup line only, never in error messages or `/api/status`. Because the log shows it, don't put a key in its query string; use `secret_env`.
   </Step>
   <Step title="Assign a site">
     Add `fetch.upstream` to a [site recipe](/guides/site-recipes), or rely on the [bot-challenge fallback](#after-a-bot-challenge).
@@ -71,13 +71,13 @@ PullMD loads the file named by `PULLMD_UPSTREAMS_FILE`. Without that variable, i
 | `name` | yes | | Unique name, matching `^[a-z0-9][a-z0-9-]{0,31}$`. Recipes refer to it. Users of the instance see it (see [What users see](#what-users-see)). |
 | `type` | yes | | `http_fetcher`, the only type. |
 | `endpoint` | yes | | URL the requests go to, `http:` or `https:`, without a user name or password. It may be an internal address. |
-| `secret_env` | no | | Name of an environment variable. Its value is sent as `Authorization: Bearer <value>` with every fetch request. |
+| `secret_env` | no | | Name of an environment variable. Its value is sent as `Authorization: Bearer <value>` with every fetch request. The value may contain printable ASCII characters only, without spaces. |
 | `timeout_ms` | no | `30000` | Time limit per call, `1000` to `60000`. |
 | `max_body_bytes` | no | `PULLMD_MAX_FETCH_BYTES` (`52428800`) | Largest decoded page body. A larger value is lowered to `PULLMD_MAX_FETCH_BYTES`, and the startup line says so. |
 | `max_concurrency` | no | `2` | Calls to this upstream at the same time, `1` to `32`. Further requests wait. |
 | `on_challenge` | no | `true` | Try this upstream when the direct fetch hits a bot challenge. `false` limits it to recipes. |
 
-The file is checked as a whole. Invalid JSON, an unknown field, an invalid value, a duplicate name, an `endpoint` with credentials, or a `secret_env` variable that is unset or empty turns every upstream off, with one warning in the log. The warning names the upstream and the field where there is one, never the secret:
+The file is checked as a whole. Invalid JSON, an unknown field, an invalid value, a duplicate name, an `endpoint` with credentials, or a `secret_env` variable that is unset, empty or contains other characters than printable ASCII without spaces turns every upstream off, with one warning in the log. The warning names the upstream and the field where there is one, never the secret:
 
 ```text
 [upstreams] .../upstreams-bad.json: upstream "my-fetcher" field timeout_ms: Too small: expected number to be >=1000
@@ -87,7 +87,13 @@ The file is checked as a whole. Invalid JSON, an unknown field, an invalid value
 [upstreams] .../upstreams.json: upstream "my-fetcher" field secret_env: variable MY_FETCHER_TOKEN is not set or empty
 ```
 
-A missing file turns upstreams off without a warning, also when `PULLMD_UPSTREAMS_FILE` names a file that doesn't exist. No `[upstreams]` line appears in the log then. A file that exists but can't be read logs `cannot read`.
+A missing `data/upstreams.json` turns upstreams off without a warning. When `PULLMD_UPSTREAMS_FILE` names a file that doesn't exist, upstreams are off and the log has one warning:
+
+```text
+[upstreams] PULLMD_UPSTREAMS_FILE is set but /data/upstreams.json does not exist; no upstreams loaded
+```
+
+A file that exists but can't be read logs `cannot read`.
 
 Changing the upstreams file doesn't invalidate cached conversions. Changing `fetch.upstream` in a recipe file does, like any recipe change.
 
@@ -103,6 +109,7 @@ Set `fetch.upstream` in a [site recipe](/guides/site-recipes) to send every page
 
 - PullMD doesn't fetch the page itself. If the upstream fails, the request fails with `upstream_failed`. There is no fallback to the direct fetch.
 - When several recipes match, the last one's `fetch.upstream` wins.
+- A host name with a trailing dot, such as `example.com.`, matches the same recipes as `example.com`.
 - If the upstream returns a bot-challenge page, the request fails with `bot_challenge`. The `on_challenge` upstreams aren't tried in that case.
 - A recipe that names an upstream that isn't loaded (a typo, or a file that turned all upstreams off) stays in use, but its pages fail with the reason `not_configured`. The startup log warns once per recipe, and [`/api/recipes/status`](/reference/api/instance/check-site-recipes) reports `"ok": false`:
 
@@ -124,6 +131,7 @@ A challenge that only the browser render detects doesn't start the upstreams.
 
 ## How PullMD uses the answer
 
+- A requested URL with a user name or password is never sent to an upstream.
 - PullMD checks the requested URL against the [SSRF rules](/self-hosting/ssrf-protection) before it calls an upstream, and the `final_url` from the answer after. For a site a recipe assigns, a blocked `final_url` fails the request with `403` and `URL not allowed: ...`. After a challenge it counts as a failed attempt, and the next upstream is tried.
 - The answer runs through the same pipeline as a direct fetch: size limit, media, documents, text files and HTML extraction. A PDF sent as `base64` reaches the document path.
 - The requested URL decides everything else: which recipe applies, the base for relative links, and `url` in the frontmatter. `final_url` is used only for the check.
@@ -131,6 +139,7 @@ A challenge that only the browser render detects doesn't start the upstreams.
 - PullMD never renders a page that came from an upstream, also not with `render=force` or `extractor=playwright`. The browser sidecar would fetch the page directly, the path you wanted to avoid. `extractor_reason` then says `render skipped: content came from an upstream`.
 - `text/markdown` from an upstream is read like `text/plain`. The `cloudflare` shortcut, where a site serves its own Markdown, doesn't apply.
 - All upstream work for one request, including the wait for a free slot and every attempt after a challenge, shares a limit of 90 seconds. On `/api/stream`, a client that disconnects cancels the call.
+- After a challenge, a request can take up to 60 seconds for the direct fetch plus 90 seconds of upstream work. A reverse proxy with a shorter timeout cuts such a request off; raise its timeout if you rely on the fallback.
 - When YouTube transcripts are on (`MARKITDOWN_YOUTUBE`), YouTube URLs never go through an upstream, neither by recipe nor after a challenge.
 
 ## What users see
@@ -272,7 +281,7 @@ A service error is any `4xx` or `5xx` status, ideally with a body like `{"error"
 
 ### Health
 
-For `/api/status`, PullMD sends `GET` to the endpoint with its last path segment replaced by `health`: `http://fetcher:8080/fetch` becomes `http://fetcher:8080/health`. The check carries no `Authorization` header, so the health path must answer with a `2xx` status (the examples answer `200`) without sign-in. A JSON answer with `"ok": false` counts as down. PullMD never calls it before a fetch.
+For `/api/status`, PullMD sends `GET` to the endpoint with its last path segment replaced by `health`: `http://fetcher:8080/fetch` becomes `http://fetcher:8080/health`. The check carries no `Authorization` header, so the health path must answer with a `2xx` status (the examples answer `200`) without sign-in. Any `2xx` counts as `ok`; PullMD doesn't read the body. The check doesn't follow redirects: a health path that answers with a redirect is reported as `unreachable`. PullMD never calls it before a fetch.
 
 ## Security
 
@@ -315,7 +324,7 @@ services:
     command: ["node", "/srv/server.js"]
     environment:
       - PORT=8080
-      - UPSTREAM_TOKEN=${MY_FETCHER_TOKEN:-}
+      - UPSTREAM_TOKEN=${MY_FETCHER_TOKEN:?set MY_FETCHER_TOKEN in .env}
     networks:
       - pullmd-upstream
 
@@ -324,7 +333,7 @@ networks:
     driver: bridge
 ```
 
-With this file, the endpoint is `http://fetcher:8080/fetch`. The service publishes no port.
+With this file, the endpoint is `http://fetcher:8080/fetch`. The service publishes no port. `docker compose` refuses to start while `MY_FETCHER_TOKEN` is unset or empty, and the reference service itself exits without a token unless `UPSTREAM_ALLOW_NO_TOKEN=1` is set.
 
 ## Example: a service that drives a browser
 

@@ -292,7 +292,7 @@ components:
               name: { type: string, description: The upstream's name. }
               type: { type: string, enum: [http_fetcher] }
               status: { type: string, enum: [ok, down] }
-              error: { type: string, description: 'With `down`: `timeout`, `unreachable`, `misconfigured`, `unhealthy` or `http <status>`.' }
+              error: { type: string, description: 'With `down`: `timeout`, `unreachable` (also a redirect, which the check does not follow), `misconfigured` or `http <status>`.' }
         error: { type: string, description: '`check-failed` when the status check itself failed. `services` is empty then.' }
     StreamMessage:
       type: object

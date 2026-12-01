@@ -87,7 +87,7 @@ When a recipe file changes, PullMD ignores cached conversions made before the ne
 
 A recipe applies when both `host` and `path` match the URL.
 
-- **`host`**: a host name or a list of them. `*` matches anything, including dots. `*.example.com` matches subdomains but not `example.com`. Matching ignores case.
+- **`host`**: a host name or a list of them. `*` matches anything, including dots. `*.example.com` matches subdomains but not `example.com`. Matching ignores case and a trailing dot on the host name (`example.com.`).
 - **`path`**: a pattern for the URL path. `*` matches one path segment; `**` matches any depth. `/docs/**` matches `/docs/a/b` but not `/docs`. Defaults to `/**`, which matches every path. Matching is case-sensitive.
 
 Every matching recipe applies. PullMD combines lists such as `select.remove` and `preprocess`, and takes single values such as `extractor` from the last matching recipe. Built-in recipes load first, then yours.

@@ -55,7 +55,7 @@ PullMD is configured with environment variables. With Docker Compose, put them i
 | `PULLMD_USER_AGENT` | rotating | Fixed user agent for every web fetch. |
 | `PULLMD_UA_FEED_URL` | a public feed of current browser user agents | Where the rotating user agents come from, refreshed every 48 hours. The default is a public feed on `raw.githubusercontent.com`, so PullMD makes an outbound request to it. PullMD keeps the desktop entries that start with `Mozilla/` and uses the feed only when it has at least 5. Empty string: use the built-in list only. |
 | `PULLMD_SITE_RECIPES` | | Path to your [site recipes](/guides/site-recipes) file, such as `/data/site-recipes.json`. Unset: PullMD loads `data/site-recipes.json` from its working directory when that file exists (outside Docker). |
-| `PULLMD_UPSTREAMS_FILE` † | | Path to your [upstreams](/self-hosting/upstreams) file, such as `/data/upstreams.json`. Unset: PullMD loads `data/upstreams.json` from its working directory when that file exists (outside Docker). A path to a missing file turns upstreams off without a warning. Read once at startup. The variables named in the file's `secret_env` fields must reach the container as well. |
+| `PULLMD_UPSTREAMS_FILE` † | | Path to your [upstreams](/self-hosting/upstreams) file, such as `/data/upstreams.json`. Unset: PullMD loads `data/upstreams.json` from its working directory when that file exists (outside Docker). A path to a missing file turns upstreams off with one warning in the log. Read once at startup. The variables named in the file's `secret_env` fields must reach the container as well. |
 
 ## Authentication
 

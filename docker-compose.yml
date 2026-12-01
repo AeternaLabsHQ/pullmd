@@ -175,7 +175,7 @@ services:
   #   command: ["node", "/srv/server.js"]
   #   environment:
   #     - PORT=8080
-  #     - UPSTREAM_TOKEN=${MY_FETCHER_TOKEN:-}
+  #     - UPSTREAM_TOKEN=${MY_FETCHER_TOKEN:?set MY_FETCHER_TOKEN in .env}
   #   networks:
   #     - pullmd-upstream
 

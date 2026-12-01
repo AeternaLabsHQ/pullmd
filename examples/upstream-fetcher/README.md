@@ -11,7 +11,8 @@ UPSTREAM_TOKEN=change-me PORT=8080 node examples/upstream-fetcher/server.js
 ```
 
 - `PORT` - port to listen on, default `8080`.
-- `UPSTREAM_TOKEN` - bearer token. When it is set, `POST /fetch` requires `Authorization: Bearer <token>` and answers `401` otherwise. When it is empty the service accepts every caller, so only run it that way on a closed network.
+- `UPSTREAM_TOKEN` - bearer token. When it is set, `POST /fetch` requires `Authorization: Bearer <token>` and answers `401` otherwise. Without it the service refuses to start.
+- `UPSTREAM_ALLOW_NO_TOKEN` - set to `1` to start without a token. The service then accepts every caller, so only run it that way on a closed network.
 
 Endpoints:
 
