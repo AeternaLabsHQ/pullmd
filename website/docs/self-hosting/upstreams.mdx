@@ -178,7 +178,7 @@ data: {"stage":"fetching","url":"https://example.com/","upstream":"my-fetcher"}
 
 ## Errors
 
-A failed upstream answers `502` with `"code": "upstream_failed"`, the upstream's name and a reason. Nothing is cached.
+When the upstream a recipe assigns fails, `GET /api` answers `502` with `"code": "upstream_failed"`, the upstream's name and a reason. Nothing is cached. A failed attempt after a challenge goes to the log only; when every attempt fails, the client gets `bot_challenge` (see [After a bot challenge](#after-a-bot-challenge)).
 
 ```json
 {"error":"Upstream \"my-fetcher\" failed: unreachable","code":"upstream_failed","upstream":"my-fetcher","reason":"unreachable"}
@@ -240,7 +240,7 @@ Authorization: Bearer <value of secret_env>
 
 ### Answer
 
-A successful call answers HTTP `200`:
+A successful call answers with a `2xx` status (the examples answer `200`):
 
 ```json
 {
@@ -272,7 +272,7 @@ A service error is any `4xx` or `5xx` status, ideally with a body like `{"error"
 
 ### Health
 
-For `/api/status`, PullMD sends `GET` to the endpoint with its last path segment replaced by `health`: `http://fetcher:8080/fetch` becomes `http://fetcher:8080/health`. The check carries no `Authorization` header, so the health path must answer `200` without sign-in. A JSON answer with `"ok": false` counts as down. PullMD never calls it before a fetch.
+For `/api/status`, PullMD sends `GET` to the endpoint with its last path segment replaced by `health`: `http://fetcher:8080/fetch` becomes `http://fetcher:8080/health`. The check carries no `Authorization` header, so the health path must answer with a `2xx` status (the examples answer `200`) without sign-in. A JSON answer with `"ok": false` counts as down. PullMD never calls it before a fetch.
 
 ## Security
 
@@ -280,7 +280,7 @@ PullMD treats the upstream as a trust boundary:
 
 - The target URL passes the [SSRF check](/self-hosting/ssrf-protection) before the call, and the reported `final_url` after it. The endpoint itself isn't checked, because only the operator sets it, so it may be internal.
 - The answer is untrusted: it is read with a size limit, and a broken answer fails that call without affecting anything else.
-- PullMD doesn't follow redirects from the endpoint, and checks TLS certificates on `https` endpoints. There is no setting to turn certificate checks off.
+- PullMD doesn't follow redirects from the endpoint, and checks TLS certificates on `https` endpoints. PullMD has no setting to turn certificate checks off.
 
 The limit of these checks: the service resolves names and follows redirects itself. PullMD sees the URL it asked for and the `final_url` the service reports, not what the service loads in between, and a faulty service can report a wrong `final_url`. If the service can reach your internal network, a public page that redirects there, or loads content from there, reaches it through the service.
 
@@ -328,12 +328,13 @@ With this file, the endpoint is `http://fetcher:8080/fetch`. The service publish
 
 ## Example: a service that drives a browser
 
-This service loads the page in an ordinary headless Chromium through [Playwright](https://playwright.dev/) and returns the rendered HTML as `utf8`. It honors `wait_for`, `wait_timeout_ms` and `mobile`, and checks the bearer token. This listing was tested with Playwright 1.65.0 by calling it directly with a public page; its answer fits the contract. It wasn't run behind PullMD. It is a starting point, not a hardened service: like the reference service, it performs no address checks, so place it as described in [Network placement](#network-placement).
+This service loads the page in an ordinary headless Chromium through [Playwright](https://playwright.dev/) and returns the rendered HTML as `utf8`. It honors `wait_for`, `wait_timeout_ms` and `mobile`, keeps the wait for `wait_for` within `timeout_ms`, and checks the bearer token when `UPSTREAM_TOKEN` is set. This listing was tested with Playwright 1.65.0 by calling it directly with a public page; its answer fits the contract. It wasn't run behind PullMD. It is a starting point, not a hardened service: like the reference service, it performs no address checks, so place it as described in [Network placement](#network-placement).
 
 ```js
 // A fetch service that loads the page in a headless browser and returns the
 // rendered HTML. Needs the `playwright` package and its Chromium build.
 import http from 'node:http';
+import crypto from 'node:crypto';
 import { chromium } from 'playwright';
 
 const PORT = Number(process.env.PORT) || 8080;
@@ -345,6 +346,13 @@ process.on('SIGTERM', async () => {
   await browser.close();
   process.exit(0);
 });
+
+// Compares hashes, so the check takes the same time for every wrong token.
+function tokenMatches(header) {
+  const a = crypto.createHash('sha256').update(String(header ?? '')).digest();
+  const b = crypto.createHash('sha256').update(`Bearer ${TOKEN}`).digest();
+  return crypto.timingSafeEqual(a, b);
+}
 
 function send(res, status, body) {
   res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -361,6 +369,7 @@ async function readJson(req) {
 }
 
 async function render(body) {
+  const startedAt = Date.now();
   const context = await browser.newContext(
     body.mobile ? { viewport: { width: 390, height: 844 }, isMobile: true } : {},
   );
@@ -371,8 +380,10 @@ async function render(body) {
       waitUntil: 'domcontentloaded',
     });
     if (body.wait_for) {
-      await page.waitForSelector(body.wait_for, { timeout: body.wait_timeout_ms ?? 5000 })
-        .catch(() => {});
+      // Stay within timeout_ms; 0 would mean "no limit" to the browser library.
+      const left = body.timeout_ms - (Date.now() - startedAt);
+      const wait = Math.max(1, Math.min(body.wait_timeout_ms ?? 5000, left));
+      await page.waitForSelector(body.wait_for, { timeout: wait }).catch(() => {});
     }
     return {
       status: response ? response.status() : 200,
@@ -387,7 +398,7 @@ async function render(body) {
 http.createServer(async (req, res) => {
   if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true });
   if (req.method !== 'POST' || req.url !== '/fetch') return send(res, 404, { error: 'not found' });
-  if (TOKEN && req.headers.authorization !== `Bearer ${TOKEN}`) {
+  if (TOKEN && !tokenMatches(req.headers.authorization)) {
     return send(res, 401, { error: 'unauthorized', retryable: false });
   }
 
@@ -399,6 +410,9 @@ http.createServer(async (req, res) => {
   }
   if (typeof body.url !== 'string' || !/^https?:\/\//.test(body.url)) {
     return send(res, 400, { error: 'url must be http or https', retryable: false });
+  }
+  if (!Number.isInteger(body.timeout_ms) || body.timeout_ms < 1) {
+    return send(res, 400, { error: 'timeout_ms must be a positive integer', retryable: false });
   }
 
   try {

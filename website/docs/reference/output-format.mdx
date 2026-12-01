@@ -94,7 +94,7 @@ A field appears only when it has a value.
 | `language` | Pages | Page language |
 | `image` | Pages | Open Graph or Twitter image |
 | `site` | Pages | Site name |
-| `extractor_reason` | Pages | Why this extractor won, or why the page was rendered. For a page fetched through an upstream it starts with `fetched via upstream <name>`. |
+| `extractor_reason` | Pages | Why this extractor won, or why the page was rendered. For a page fetched through an upstream it contains `fetched via upstream <name>`, preceded by `bot challenge (<vendor>) on direct fetch` when the upstream was tried after a challenge. |
 | `upstream` | Pages fetched through an [upstream](/self-hosting/upstreams) | The upstream's name |
 | `share_id` | Cached results | Share id. Open at `/s/<id>`. |
 | `subreddit`, `upvotes` | Reddit (`upvotes` also Hacker News) | Post details. `subreddit` starts with `r/`. |

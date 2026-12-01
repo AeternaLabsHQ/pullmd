@@ -39,7 +39,7 @@ This response shows the Playwright sidecar down:
 
 ### Upstreams
 
-With [upstreams](/self-hosting/upstreams) configured, the response lists them under `upstreams`, with `name`, `type`, `status` (`ok` or `down`) and, when down, an `error` from the same list as the sidecars. This response shows one upstream down:
+With [upstreams](/self-hosting/upstreams) configured, the response lists them under `upstreams`, with `name`, `type`, `status` (`ok` or `down`) and, when down, an `error`: `timeout`, `unreachable`, `misconfigured`, `unhealthy` or `http <code>`. This response shows one upstream down:
 
 ```json
 {"ok":true,"version":"3.22.2","services":{"trafilatura":{"status":"not-configured"},"playwright":{"status":"not-configured"},"markitdown":{"status":"not-configured"}},"upstreams":[{"name":"my-fetcher","type":"http_fetcher","status":"down","error":"unreachable"}]}
