@@ -166,7 +166,23 @@ export function createFetcher({
   });
 }
 
+/**
+ * Why the service must not start, or null. Without a token it would accept
+ * every caller, so that takes an explicit UPSTREAM_ALLOW_NO_TOKEN=1.
+ * @param {object} [env]
+ * @returns {string|null}
+ */
+export function startupProblem(env = process.env) {
+  if (env.UPSTREAM_TOKEN || env.UPSTREAM_ALLOW_NO_TOKEN === '1') return null;
+  return 'UPSTREAM_TOKEN is not set. Set it, or set UPSTREAM_ALLOW_NO_TOKEN=1 to accept every caller (only on a closed network).';
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const problem = startupProblem();
+  if (problem) {
+    console.error(`upstream-fetcher: ${problem}`);
+    process.exit(1);
+  }
   const port = Number(process.env.PORT) || 8080;
   createFetcher().listen(port, () => {
     console.log(`upstream-fetcher listening on port ${port}${process.env.UPSTREAM_TOKEN ? ' (token required)' : ' (no token set)'}`);

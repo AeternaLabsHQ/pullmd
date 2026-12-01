@@ -101,6 +101,29 @@ describe('recipe upstream in the web pipeline', () => {
     assert.equal(opts.fetch, fetch);
   });
 
+  it('sends a trailing-dot hostname through the recipe upstream too', async () => {
+    const fetch = forbiddenFetch();
+    const client = stubClient();
+    const r = await extractWeb('https://example.com./x', {
+      fetch, upstreams: registry('up1'), upstreamClient: client, recipes: recipes(),
+    });
+    assert.equal(r.metadata.upstream, 'up1');
+    assert.equal(client.calls.length, 1);
+    assert.equal(fetch.count(), 0);
+  });
+
+  it('does not send a URL with embedded credentials to the upstream', async () => {
+    const fetch = forbiddenFetch();
+    const client = stubClient();
+    for (const url of ['https://user:pw@example.com/x', 'https://user@example.com/x', 'https://:pw@example.com/x']) {
+      await assert.rejects(extractWeb(url, {
+        fetch, upstreams: registry('up1'), upstreamClient: client, recipes: recipes(),
+      }), (e) => e.constructor === Error && e.message === 'URLs with embedded credentials are not sent to an upstream');
+    }
+    assert.equal(client.calls.length, 0);
+    assert.equal(fetch.count(), 0);
+  });
+
   it('emits fetching with the upstream name', async () => {
     const events = [];
     await extractWeb(URL_A, {

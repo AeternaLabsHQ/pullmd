@@ -162,6 +162,34 @@ describe('challenge chain', () => {
     ]);
   });
 
+  it('counts a URL with embedded credentials as a failed attempt without calling an upstream', async () => {
+    const client = stubClient();
+    const logs = [];
+    const p = extractWeb('https://user:pw@example.com/article', {
+      fetch: headerChallenge, upstreams: registry('a', 'b'), upstreamClient: client,
+      upstreamLog: (l) => logs.push(l), render: 'skip',
+    });
+    await assert.rejects(p, isChainFailure);
+    assert.deepEqual(client.calls, []);
+    assert.deepEqual(logs, [
+      '[upstreams] a failed in challenge chain: error',
+      '[upstreams] b failed in challenge chain: error',
+    ]);
+  });
+
+  it('cancels the unread body of the challenge response before the chain runs', async () => {
+    let cancelled = false;
+    const fetch = async () => new Response(new ReadableStream({
+      start(controller) { controller.enqueue(utf8(CF_BODY)); },
+      cancel() { cancelled = true; },
+    }), { status: 403, headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' } });
+    let cancelledAtCall = null;
+    const client = stubClient({ a: () => { cancelledAtCall = cancelled; return {}; } });
+    const { p } = run(fetch, registry('a'), client);
+    assert.equal((await p).metadata.upstream, 'a');
+    assert.equal(cancelledAtCall, true);
+  });
+
   it('rethrows the original challenge unchanged without upstreams', async () => {
     const client = stubClient();
     const { p, logs } = run(headerChallenge, createUpstreamRegistry([]), client);

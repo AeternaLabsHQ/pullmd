@@ -54,6 +54,32 @@ describe('mergeRecipes fetch.upstream', () => {
   });
 });
 
+describe('matchRecipesAgainst with a trailing-dot hostname', () => {
+  const recipes = [
+    { name: 'apex', host: 'example.com', fetch: { upstream: 'a' } },
+    { name: 'sub', host: '*.example.com', fetch: { upstream: 'b' } },
+  ];
+
+  for (const [dotted, plain] of [
+    ['https://example.com./x', 'https://example.com/x'],
+    ['https://www.example.com./x', 'https://www.example.com/x'],
+    ['https://EXAMPLE.com./x', 'https://example.com/x'],
+  ]) {
+    it(`${dotted} matches like ${plain}`, () => {
+      const viaDot = matchRecipesAgainst(recipes, new URL(dotted));
+      assert.deepEqual(viaDot, matchRecipesAgainst(recipes, new URL(plain)));
+      assert.ok(viaDot.fetch.upstream, 'a recipe matched');
+    });
+  }
+
+  it('a recipe for example.com alone matches example.com. but not www.example.com.', () => {
+    const only = [{ name: 'apex', host: 'example.com', fetch: { upstream: 'a' } }];
+    assert.equal(matchRecipesAgainst(only, new URL('https://example.com./x')).fetch.upstream, 'a');
+    assert.equal(matchRecipesAgainst(only, new URL('https://www.example.com./x')).fetch.upstream, undefined);
+    assert.equal(matchRecipesAgainst(only, new URL('https://www.example.com/x')).fetch.upstream, undefined);
+  });
+});
+
 describe('checkRecipeUpstreams', () => {
   const recipes = [
     { name: 'uses-a', host: 'a.example', fetch: { upstream: 'a' } },

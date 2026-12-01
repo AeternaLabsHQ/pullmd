@@ -126,6 +126,32 @@ describe('parseUpstreamsConfig', () => {
     });
   }
 
+  for (const [label, value] of [
+    ['a character above U+00FF', 'tok\u20acen'],
+    ['a character in U+0080..U+00FF', 'tok\u00e9n'],
+    ['a space', 'tok en'],
+    ['DEL', 'tok\u007fen'],
+  ]) {
+    it(`rejects a secret with ${label}, naming field and upstream but not the value`, () => {
+      assert.throws(
+        () => parseUpstreamsConfig({ upstreams: [up({ secret_env: 'UP_ODD' })] }, { env: { UP_ODD: value }, maxBytes: MAX }),
+        (err) => {
+          assert.match(err.message, /upstream "a" field secret_env/);
+          assert.match(err.message, /UP_ODD/);
+          assert.ok(!err.message.includes(value), err.message);
+          assert.ok(!err.message.includes('tok'), err.message);
+          return true;
+        },
+      );
+    });
+  }
+
+  it('accepts a secret of printable ASCII', () => {
+    const value = '!Az09-._~+/=#$%&*@^|';
+    const { entries } = parseUpstreamsConfig({ upstreams: [up({ secret_env: 'UP_OK' })] }, { env: { UP_OK: value }, maxBytes: MAX });
+    assert.equal(entries[0].secret, value);
+  });
+
   it('error messages never contain secret or credential values', () => {
     const env = { UP_CTRL: 'supersecret\nvalue' };
     for (const raw of [
@@ -225,11 +251,32 @@ describe('loadUpstreams', () => {
     assert.match(logs[0], /clamp/);
   });
 
-  it('missing file gives an empty registry and no warning', () => {
+  it('missing file at the default path gives an empty registry and no warning', () => {
     const r = loadUpstreams({ path: path.join(dir, 'nope.json'), env: {}, warn, log });
     assert.equal(r.all.length, 0);
     assert.equal(getUpstreams(), r);
     assert.deepEqual(warns, []);
+  });
+
+  it('missing file named by PULLMD_UPSTREAMS_FILE gives an empty registry and one warning', () => {
+    const missing = path.join(dir, 'nope.json');
+    const r = loadUpstreams({ path: missing, explicit: true, env: {}, warn, log });
+    assert.equal(r.all.length, 0);
+    assert.equal(getUpstreams(), r);
+    assert.deepEqual(warns, [
+      `[upstreams] PULLMD_UPSTREAMS_FILE is set but ${missing} does not exist; no upstreams loaded`,
+    ]);
+    assert.deepEqual(logs, []);
+  });
+
+  it('warns once for a secret that is not printable ASCII, without the value', () => {
+    const p = write({ upstreams: [up({ secret_env: 'UP_ODD' })] });
+    const r = loadUpstreams({ path: p, env: { UP_ODD: 'tok\u20acen' }, warn, log });
+    assert.equal(r.all.length, 0);
+    assert.equal(warns.length, 1);
+    assert.match(warns[0], /upstream "a" field secret_env/);
+    assert.ok(!warns[0].includes('tok'), warns[0]);
+    assert.deepEqual(logs, []);
   });
 
   it('null path gives an empty registry and no warning', () => {

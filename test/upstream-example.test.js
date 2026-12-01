@@ -1,12 +1,14 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { extractWeb } from './helpers/fake-dns.js';
 import { RecipeSchema } from '../lib/recipes.js';
 import { parseUpstreamsConfig, createUpstreamRegistry, UpstreamError } from '../lib/upstreams.js';
 import { fetchViaUpstream, UpstreamResponseSchema } from '../lib/upstream-client.js';
-import { createFetcher } from '../examples/upstream-fetcher/server.js';
+import { createFetcher, startupProblem } from '../examples/upstream-fetcher/server.js';
 
 const schemaFile = JSON.parse(fs.readFileSync(
   new URL('../website/static/schemas/upstream-http-fetcher.schema.json', import.meta.url), 'utf8',
@@ -200,5 +202,25 @@ describe('reference upstream service in the web pipeline', () => {
     assert.match(r.markdown, /ordinary prose/);
     assert.equal(r.metadata.upstream, 'ref');
     assert.match(r.metadata.extractorReason, /fetched via upstream ref \(node-fetch\)/);
+  });
+});
+
+describe('reference upstream service start check', () => {
+  it('refuses to start without a token unless explicitly allowed', () => {
+    assert.match(startupProblem({}), /UPSTREAM_TOKEN/);
+    assert.match(startupProblem({ UPSTREAM_TOKEN: '' }), /UPSTREAM_ALLOW_NO_TOKEN=1/);
+    assert.match(startupProblem({ UPSTREAM_ALLOW_NO_TOKEN: 'yes' }), /UPSTREAM_TOKEN/);
+    assert.equal(startupProblem({ UPSTREAM_TOKEN: 'change-me' }), null);
+    assert.equal(startupProblem({ UPSTREAM_ALLOW_NO_TOKEN: '1' }), null);
+  });
+
+  it('exits with the message when started directly without a token', () => {
+    const script = fileURLToPath(new URL('../examples/upstream-fetcher/server.js', import.meta.url));
+    const run = spawnSync(process.execPath, [script], {
+      env: { PATH: process.env.PATH, PORT: '0' }, encoding: 'utf8', timeout: 10_000,
+    });
+    assert.equal(run.status, 1, run.stderr);
+    assert.match(run.stderr, /UPSTREAM_TOKEN is not set/);
+    assert.equal(run.stdout, '');
   });
 });

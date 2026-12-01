@@ -910,8 +910,9 @@ export function createApp(overrides = {}) {
         return res.status(502).json({ error: err.message, code: 'bot_challenge', vendor: err.vendor });
       }
       if (err instanceof UpstreamError) {
-        // An upstream assigned to this site (or tried after a challenge)
-        // failed. Nothing is cached; the reason is from a closed list.
+        // The upstream a recipe assigns to this site failed (a failed
+        // challenge chain surfaces as a bot challenge instead). Nothing is
+        // cached; the reason is from a closed list.
         console.warn('Upstream failed:', err.upstream, err.reason, url);
         return res.status(502).json({ error: err.message, code: 'upstream_failed', upstream: err.upstream, reason: err.reason });
       }
@@ -1666,7 +1667,7 @@ if (isDirectRun || process.argv[1]?.endsWith('server.js')) {
     || (fs.existsSync(path.resolve(process.cwd(), 'data/site-recipes.json'))
           ? path.resolve(process.cwd(), 'data/site-recipes.json')
           : null);
-  loadUpstreams({ path: resolveUpstreamsPath() });
+  loadUpstreams({ path: resolveUpstreamsPath(), explicit: Boolean(process.env.PULLMD_UPSTREAMS_FILE) });
   loadRecipes({ defaultPath: defaultRecipesPath, userPath: userRecipesPath });
   checkRecipeUpstreams(getUpstreams().all.map((u) => u.name));
   validateFrontmatterFields();
