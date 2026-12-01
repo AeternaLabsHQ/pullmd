@@ -14,9 +14,10 @@ import { mcpHandler } from './lib/mcp.js';
 import { refreshShareEntry as refreshShare } from './lib/share-refresh.js';
 import { recentHistory, PUBLIC_HISTORY_DISABLED } from './lib/history.js';
 import { renderHelp, renderIndex, getSkillZip, publicUrlFor, PULLMD_VERSION } from './lib/distrib.js';
-import { getRecipeStatus, loadRecipes, applyRecipesInvalidation, computeRecipesHash } from './lib/recipes.js';
+import { getRecipeStatus, loadRecipes, applyRecipesInvalidation, computeRecipesHash, checkRecipeUpstreams } from './lib/recipes.js';
 import { assertUrlAllowed, SsrfError } from './lib/ssrf.js';
 import { BotChallengeError } from './lib/challenge.js';
+import { UpstreamError, UPSTREAM_NAME_RE, loadUpstreams, getUpstreams, resolveUpstreamsPath } from './lib/upstreams.js';
 import { createRateLimiter } from './lib/oauth/rate-limit.js';
 import { ignoredModelEnvWarning } from './lib/llm/providers.js';
 import { createLlmBudget } from './lib/llm/budget.js';
@@ -307,6 +308,13 @@ export function createApp(overrides = {}) {
   function setFilenameHeader(res, opts) {
     const name = filenameFor(opts);
     if (name) res.set('X-Suggested-Filename', name);
+  }
+
+  // Names the upstream a page was fetched through. Only a well-formed name
+  // ever reaches the header (the value comes from stored metadata too).
+  function setUpstreamHeader(res, metadata) {
+    const name = metadata?.upstream;
+    if (typeof name === 'string' && UPSTREAM_NAME_RE.test(name)) res.set('X-Upstream', name);
   }
 
   const gate = auth ? auth.requireAuth() : (req, res, next) => next();
@@ -613,6 +621,7 @@ export function createApp(overrides = {}) {
             : fm + bodyMd;
           if (ex && wantFrontmatter) md = mergeFrontmatter(md, extractFrontmatterFields(ex));
           res.set('X-Source', cached.source);
+          setUpstreamHeader(res, cachedMeta);
           res.set('X-Quality', String(cachedQuality));
           if (cached.share_id) res.set('X-Share-Id', cached.share_id);
           setFilenameHeader(res, { source: cached.source, title: outMeta.title, url, shareId: cached.share_id });
@@ -851,6 +860,7 @@ export function createApp(overrides = {}) {
       if (ex && wantFrontmatter) outMd = mergeFrontmatter(outMd, extractFrontmatterFields(ex));
 
       res.set('X-Source', result.source);
+      setUpstreamHeader(res, result.metadata);
       setFilenameHeader(res, {
         source: result.source,
         title: result.metadata?.title || result.title,
@@ -898,6 +908,12 @@ export function createApp(overrides = {}) {
         // apart from a transient fetch error and skip retries.
         console.warn('Bot challenge:', err.vendor, url);
         return res.status(502).json({ error: err.message, code: 'bot_challenge', vendor: err.vendor });
+      }
+      if (err instanceof UpstreamError) {
+        // An upstream assigned to this site (or tried after a challenge)
+        // failed. Nothing is cached; the reason is from a closed list.
+        console.warn('Upstream failed:', err.upstream, err.reason, url);
+        return res.status(502).json({ error: err.message, code: 'upstream_failed', upstream: err.upstream, reason: err.reason });
       }
       // Bad input (over-nested markup, too slow to convert), not an upstream
       // failure; or no free converter.
@@ -1301,7 +1317,7 @@ export function createApp(overrides = {}) {
             const cachedQuality = qualityScore(baseMd);
             const titleMatchCached = baseMd.match(/^#\s+(.+)$/m);
             const fm = wantFrontmatter
-              ? buildFrontmatter({ title: titleMatchCached?.[1] || cached.title, sourceUrl: url, quality: cachedQuality }, { source: cached.source, shareId: cached.share_id })
+              ? buildFrontmatter({ title: titleMatchCached?.[1] || cached.title, sourceUrl: url, quality: cachedQuality, upstream: cached.metadata?.upstream }, { source: cached.source, shareId: cached.share_id })
               : '';
             send('result', {
               markdown: wantFrontmatter
@@ -1650,7 +1666,9 @@ if (isDirectRun || process.argv[1]?.endsWith('server.js')) {
     || (fs.existsSync(path.resolve(process.cwd(), 'data/site-recipes.json'))
           ? path.resolve(process.cwd(), 'data/site-recipes.json')
           : null);
+  loadUpstreams({ path: resolveUpstreamsPath() });
   loadRecipes({ defaultPath: defaultRecipesPath, userPath: userRecipesPath });
+  checkRecipeUpstreams(getUpstreams().all.map((u) => u.name));
   validateFrontmatterFields();
 
   const modelEnvWarning = ignoredModelEnvWarning(process.env);
