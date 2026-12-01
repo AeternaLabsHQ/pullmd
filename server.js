@@ -1487,13 +1487,15 @@ export function createApp(overrides = {}) {
 
   app.get('/api/recipes/status', (req, res) => {
     const status = getRecipeStatus();
-    const ok = status.rejected === 0;
+    const unknownUpstreams = status.unknownUpstreams || [];
+    const ok = status.rejected === 0 && unknownUpstreams.length === 0;
     res.json({
       ok,
       loaded:   status.loaded,
       rejected: status.rejected,
       sources:  status.sources,
       filteredFrontmatterFields: status.filteredFrontmatterFields || [],
+      unknownUpstreams,
     });
   });
 
