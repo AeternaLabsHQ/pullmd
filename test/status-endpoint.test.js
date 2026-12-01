@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../server.js';
+import { createStatusChecker } from '../lib/status.js';
 
 async function get(app, path) {
   const server = app.listen(0);
@@ -92,5 +93,24 @@ describe('GET /api/status', () => {
     const res = await get(app, '/api/status');
 
     assert.equal(res.status, 200);
+  });
+
+  it('answers 200 and lists a down upstream when the sidecars are fine', async () => {
+    const upstream = { name: 'up1', type: 'http_fetcher', endpoint: 'http://svc-host.internal:8080/fetch' };
+    Object.defineProperty(upstream, 'secret', { value: 's3cret-token', enumerable: false });
+    const fetchFn = async () => { throw new TypeError('fetch failed'); };
+    const app = createApp({
+      cache: null,
+      statusChecker: createStatusChecker({ fetch: fetchFn, env: {}, upstreams: () => [upstream] }),
+    });
+    const res = await get(app, '/api/status');
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.ok, true);
+    assert.deepEqual(res.body.upstreams, [
+      { name: 'up1', type: 'http_fetcher', status: 'down', error: 'unreachable' },
+    ]);
+    assert.equal(JSON.stringify(res.body).includes('s3cret-token'), false);
+    assert.equal(JSON.stringify(res.body).includes('svc-host'), false);
   });
 });

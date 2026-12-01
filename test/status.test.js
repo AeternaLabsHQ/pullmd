@@ -288,3 +288,84 @@ describe('createStatusChecker', () => {
     assert.equal(fetch.calls.length, 6, 'one new round once the TTL has passed');
   });
 });
+
+describe('createStatusChecker with upstreams', () => {
+  const makeUpstream = (over = {}) => {
+    const u = { name: 'up1', type: 'http_fetcher', endpoint: 'http://fetcher:8080/fetch', ...over };
+    Object.defineProperty(u, 'secret', { value: 's3cret-token', enumerable: false });
+    return u;
+  };
+  const check = (fetch, upstreams) => createStatusChecker({ fetch, env: {}, upstreams: () => upstreams })();
+
+  it('lists a healthy upstream with name, type and status only', async () => {
+    const fetch = fakeFetch(() => reply());
+    const status = await check(fetch, [makeUpstream()]);
+
+    assert.deepEqual(status.upstreams, [{ name: 'up1', type: 'http_fetcher', status: 'ok' }]);
+  });
+
+  it('reports an unreachable upstream as down without touching ok', async () => {
+    const fetch = fakeFetch(() => { throw new TypeError('fetch failed'); });
+    const status = await check(fetch, [makeUpstream()]);
+
+    assert.deepEqual(status.upstreams, [
+      { name: 'up1', type: 'http_fetcher', status: 'down', error: 'unreachable' },
+    ]);
+    assert.equal(status.ok, true);
+  });
+
+  it('reports a failing health answer with its http status', async () => {
+    const fetch = fakeFetch(() => reply({}, 500));
+    const status = await check(fetch, [makeUpstream()]);
+
+    assert.deepEqual(status.upstreams, [
+      { name: 'up1', type: 'http_fetcher', status: 'down', error: 'http 500' },
+    ]);
+    assert.equal(status.ok, true);
+  });
+
+  it('omits the upstreams field when none is configured', async () => {
+    const fetch = fakeFetch(() => reply());
+    const status = await check(fetch, []);
+
+    assert.equal('upstreams' in status, false);
+  });
+
+  it('probes the health URL without an Authorization header', async () => {
+    const seen = [];
+    const fetch = async (url, opts) => { seen.push({ url, opts }); return reply(); };
+    await check(fetch, [makeUpstream()]);
+
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].url, 'http://fetcher:8080/health');
+    assert.equal(seen[0].opts.headers, undefined);
+    assert.equal(JSON.stringify(seen[0].opts).toLowerCase().includes('authorization'), false);
+  });
+
+  it('never puts the secret or the endpoint host into the status', async () => {
+    // The type is "http_fetcher", so the host needs a name that is not a substring of it.
+    const hosted = () => makeUpstream({ endpoint: 'http://svc-host.internal:8080/fetch' });
+    const down = await check(fakeFetch(() => { throw new TypeError('getaddrinfo ENOTFOUND svc-host.internal'); }), [hosted()]);
+    const up = await check(fakeFetch(() => reply()), [hosted()]);
+
+    for (const status of [down, up]) {
+      const text = JSON.stringify(status);
+      assert.equal(text.includes('s3cret-token'), false);
+      assert.equal(text.includes('svc-host'), false);
+      assert.equal(text.includes('8080'), false);
+      assert.equal(text.includes('latencyMs'), false, 'no latency for upstreams');
+    }
+  });
+
+  it('probes sidecars and upstreams side by side', async () => {
+    const fetch = fakeFetch((url) => {
+      if (url.includes('fetcher')) throw new TypeError('fetch failed');
+      return reply();
+    });
+    const status = await createStatusChecker({ fetch, env: ENV, upstreams: () => [makeUpstream()] })();
+
+    assert.equal(status.ok, true);
+    assert.equal(Object.keys(status.services).length, 3);
+    assert.equal(status.upstreams[0].status, 'down');
+  });
+});
