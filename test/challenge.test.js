@@ -41,6 +41,7 @@ describe('challenge detection helpers', () => {
     assert.equal(err.status, 403);
     assert.match(err.message, /Cloudflare/);
     assert.match(err.message, /POST \/api\/html/);
+    assert.equal(err.upstreamsTried, false);
   });
 });
 

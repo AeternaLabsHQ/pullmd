@@ -273,6 +273,40 @@ describe('recipe upstream in the web pipeline', () => {
     assert.equal(r.metadata.statusCode, 204);
   });
 
+  it('accepts a 205 answer with a body', async () => {
+    const r = await extractWeb(URL_A, {
+      fetch: forbiddenFetch(), upstreams: registry('up1'), recipes: recipes(),
+      upstreamClient: stubClient({ status: 205 }),
+    });
+    assert.equal(r.metadata.statusCode, 205);
+    assert.match(r.markdown, /ordinary prose/);
+  });
+
+  it('rejects a 304 answer', async () => {
+    await assert.rejects(extractWeb(URL_A, {
+      fetch: forbiddenFetch(), upstreams: registry('up1'), recipes: recipes(),
+      upstreamClient: stubClient({ status: 304 }),
+    }), /Page fetch failed with status 304/);
+  });
+
+  it('rejects a target the address policy blocks without calling the upstream', async () => {
+    const client = stubClient();
+    await assert.rejects(extractWeb('http://localhost/x', {
+      fetch: forbiddenFetch(), upstreams: registry('up1'), upstreamClient: client,
+      recipes: recipes({ upstream: 'up1' }, 'localhost'),
+    }), SsrfError);
+    assert.equal(client.calls.length, 0);
+  });
+
+  it('hands the log sink to the client', async () => {
+    const log = () => {};
+    const client = stubClient();
+    await extractWeb(URL_A, {
+      fetch: forbiddenFetch(), upstreams: registry('up1'), recipes: recipes(), upstreamClient: client, upstreamLog: log,
+    });
+    assert.equal(client.calls[0].opts.log, log);
+  });
+
   it('changes nothing without an upstream', async () => {
     const r = await extractWeb(URL_A, {
       fetch: async () => new Response(ARTICLE, { headers: { 'content-type': 'text/html' } }),
