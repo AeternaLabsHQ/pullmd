@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PullMD http_fetcher upstream contract",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8192
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60000
+        },
+        "request_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{12}$"
+        },
+        "wait_for": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "wait_timeout_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60000
+        },
+        "mobile": {
+          "type": "boolean"
+        },
+        "user_agent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "url",
+        "timeout_ms",
+        "request_id"
+      ],
+      "additionalProperties": false
+    },
+    "response": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599
+        },
+        "final_url": {
+          "type": "string",
+          "maxLength": 8192,
+          "pattern": "^https?:\\/\\/[^\\s]+$"
+        },
+        "content_type": {
+          "type": "string",
+          "maxLength": 255,
+          "pattern": "^[\\x20-\\x7e]*$"
+        },
+        "body": {
+          "type": "string"
+        },
+        "body_encoding": {
+          "type": "string",
+          "enum": [
+            "utf8",
+            "base64"
+          ]
+        },
+        "engine": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "final_url",
+        "content_type",
+        "body"
+      ],
+      "additionalProperties": {}
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "additionalProperties": {}
+    }
+  }
+}
