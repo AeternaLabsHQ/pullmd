@@ -1,0 +1,423 @@
+---
+title: Upstreams
+description: Attach your own HTTP fetch service that fetches pages in place of PullMD, for sites a recipe assigns to it or after a bot challenge.
+---
+
+# Upstreams
+
+An upstream is an HTTP service you run yourself that fetches a page in place of PullMD. PullMD sends it a URL, the service returns the raw page, and PullMD extracts the Markdown as if it had fetched the page itself. Use one when your instance can't fetch a site directly: the site blocks your egress IP, expects a real browser, or answers with a bot challenge. What runs behind the service is your choice, for example a remote browser or a host with another egress IP.
+
+Only the operator configures upstreams, in a file on the server. No request parameter, header or MCP argument creates, changes or selects one. Without an upstreams file, PullMD fetches every page itself.
+
+<Warning title="Your responsibility">PullMD provides the connection point, not a way around a site's access controls. Whoever attaches a fetch service is responsible for the terms of use of the sites it fetches and for the applicable law.</Warning>
+
+## Set up an upstream
+
+<Steps>
+  <Step title="Run a fetch service">
+    The repository has a reference service in [`examples/upstream-fetcher/`](https://github.com/AeternaLabsHQ/pullmd/tree/main/examples/upstream-fetcher). It uses Node built-ins only, fetches the target with a plain HTTP client and returns the original bytes. Read [Network placement](#network-placement) before you start it; the [compose example](#network-placement) there runs it as the service `fetcher`. Outside Docker:
+
+    ```bash
+    UPSTREAM_TOKEN=change-me PORT=8080 node examples/upstream-fetcher/server.js
+    ```
+  </Step>
+  <Step title="Create the upstreams file">
+    In the `data` folder next to your compose file (mounted at `/data` in the container), create `upstreams.json`. The `endpoint` is the address of the service as PullMD reaches it, here the compose service `fetcher`:
+
+    ```json
+    {
+      "upstreams": [
+        {
+          "name": "my-fetcher",
+          "type": "http_fetcher",
+          "endpoint": "http://fetcher:8080/fetch",
+          "secret_env": "MY_FETCHER_TOKEN"
+        }
+      ]
+    }
+    ```
+  </Step>
+  <Step title="Pass the settings to the container">
+    The compose files don't pass `PULLMD_UPSTREAMS_FILE` or your token variable through. Add both to the `pullmd` service's `environment:` list:
+
+    ```yaml
+          - PULLMD_UPSTREAMS_FILE=/data/upstreams.json
+          - MY_FETCHER_TOKEN=${MY_FETCHER_TOKEN:-}
+    ```
+
+    Set `MY_FETCHER_TOKEN` in `.env` to the same value as `UPSTREAM_TOKEN` on the service.
+  </Step>
+  <Step title="Restart and check the log">
+    PullMD reads the file once at startup. After `docker compose up -d`, the log lists every upstream. From a test run with the service on `127.0.0.1:8089`:
+
+    ```text
+    [upstreams] loaded .../upstreams.json: 1 upstream(s)
+    [upstreams]   my-fetcher type=http_fetcher endpoint=http://127.0.0.1:8089/fetch on_challenge=true
+    ```
+
+    The endpoint appears in this startup line only, never in error messages or `/api/status`.
+  </Step>
+  <Step title="Assign a site">
+    Add `fetch.upstream` to a [site recipe](/guides/site-recipes), or rely on the [bot-challenge fallback](#after-a-bot-challenge).
+  </Step>
+</Steps>
+
+## The upstreams file
+
+PullMD loads the file named by `PULLMD_UPSTREAMS_FILE`. Without that variable, it loads `data/upstreams.json` from its working directory when that file exists. In the Docker image the working directory is `/app`, so the mounted `/data` folder is used only when you set `PULLMD_UPSTREAMS_FILE`.
+
+| Field | Required | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | yes | | Unique name, matching `^[a-z0-9][a-z0-9-]{0,31}$`. Recipes refer to it. Users of the instance see it (see [What users see](#what-users-see)). |
+| `type` | yes | | `http_fetcher`, the only type. |
+| `endpoint` | yes | | URL the requests go to, `http:` or `https:`, without a user name or password. It may be an internal address. |
+| `secret_env` | no | | Name of an environment variable. Its value is sent as `Authorization: Bearer <value>` with every fetch request. |
+| `timeout_ms` | no | `30000` | Time limit per call, `1000` to `60000`. |
+| `max_body_bytes` | no | `PULLMD_MAX_FETCH_BYTES` (`52428800`) | Largest decoded page body. A larger value is lowered to `PULLMD_MAX_FETCH_BYTES`, and the startup line says so. |
+| `max_concurrency` | no | `2` | Calls to this upstream at the same time, `1` to `32`. Further requests wait. |
+| `on_challenge` | no | `true` | Try this upstream when the direct fetch hits a bot challenge. `false` limits it to recipes. |
+
+The file is checked as a whole. Invalid JSON, an unknown field, an invalid value, a duplicate name, an `endpoint` with credentials, or a `secret_env` variable that is unset or empty turns every upstream off, with one warning in the log. The warning names the upstream and the field where there is one, never the secret:
+
+```text
+[upstreams] .../upstreams-bad.json: upstream "my-fetcher" field timeout_ms: Too small: expected number to be >=1000
+```
+
+```text
+[upstreams] .../upstreams.json: upstream "my-fetcher" field secret_env: variable MY_FETCHER_TOKEN is not set or empty
+```
+
+A missing file turns upstreams off without a warning, also when `PULLMD_UPSTREAMS_FILE` names a file that doesn't exist. No `[upstreams]` line appears in the log then. A file that exists but can't be read logs `cannot read`.
+
+Changing the upstreams file doesn't invalidate cached conversions. Changing `fetch.upstream` in a recipe file does, like any recipe change.
+
+## Assign a site with a recipe
+
+Set `fetch.upstream` in a [site recipe](/guides/site-recipes) to send every page of a site through that upstream:
+
+```json
+[
+  { "name": "example-com-via-upstream", "host": "example.com", "fetch": { "upstream": "my-fetcher" } }
+]
+```
+
+- PullMD doesn't fetch the page itself. If the upstream fails, the request fails with `upstream_failed`. There is no fallback to the direct fetch.
+- When several recipes match, the last one's `fetch.upstream` wins.
+- If the upstream returns a bot-challenge page, the request fails with `bot_challenge`. The `on_challenge` upstreams aren't tried in that case.
+- A recipe that names an upstream that isn't loaded (a typo, or a file that turned all upstreams off) stays in use, but its pages fail with the reason `not_configured`. The startup log warns once per recipe, and [`/api/recipes/status`](/reference/api/instance/check-site-recipes) reports `"ok": false`:
+
+  ```text
+  [recipes] recipe "example-org-typo": fetch.upstream "my-fetchr" is not a loaded upstream; requests for this site will fail
+  ```
+
+  ```json
+  {"ok":false,"loaded":11,"rejected":0,"sources":[...],"filteredFrontmatterFields":[],"unknownUpstreams":[{"recipe":"example-org-typo","upstream":"my-fetchr"}]}
+  ```
+
+## After a bot challenge
+
+When the direct fetch hits a bot challenge (a challenge header, or a challenge page in the HTML), PullMD tries every upstream with `on_challenge: true`, in the order of the file. The first usable answer wins: it fits the contract, its `final_url` passes the [SSRF check](/self-hosting/ssrf-protection), it isn't a challenge page, and the target status is `2xx`.
+
+If none succeeds, the request fails with `bot_challenge`, and the message ends with `The configured upstreams could not fetch it either.` The single failures go to the log only. Without an `on_challenge` upstream, a challenge fails as it does without upstreams.
+
+A challenge that only the browser render detects doesn't start the upstreams.
+
+## How PullMD uses the answer
+
+- PullMD checks the requested URL against the [SSRF rules](/self-hosting/ssrf-protection) before it calls an upstream, and the `final_url` from the answer after. For a site a recipe assigns, a blocked `final_url` fails the request with `403` and `URL not allowed: ...`. After a challenge it counts as a failed attempt, and the next upstream is tried.
+- The answer runs through the same pipeline as a direct fetch: size limit, media, documents, text files and HTML extraction. A PDF sent as `base64` reaches the document path.
+- The requested URL decides everything else: which recipe applies, the base for relative links, and `url` in the frontmatter. `final_url` is used only for the check.
+- A target status outside `2xx` fails like a direct fetch. For a site a recipe assigns, `GET /api` answers `502` with `Failed to extract page: Page fetch failed with status <code>`. After a challenge it counts as a failed attempt.
+- PullMD never renders a page that came from an upstream, also not with `render=force` or `extractor=playwright`. The browser sidecar would fetch the page directly, the path you wanted to avoid. `extractor_reason` then says `render skipped: content came from an upstream`.
+- `text/markdown` from an upstream is read like `text/plain`. The `cloudflare` shortcut, where a site serves its own Markdown, doesn't apply.
+- All upstream work for one request, including the wait for a free slot and every attempt after a challenge, shares a limit of 90 seconds. On `/api/stream`, a client that disconnects cancels the call.
+- When YouTube transcripts are on (`MARKITDOWN_YOUTUBE`), YouTube URLs never go through an upstream, neither by recipe nor after a challenge.
+
+## What users see
+
+These show the upstream name to everyone who can use the instance. Choose the name with that in mind.
+
+- The response header `X-Upstream: <name>`, on fresh and cached answers of `GET /api`.
+- The frontmatter field `upstream: <name>` and the note `fetched via upstream <name>` in `extractor_reason`, followed by the `engine` in parentheses when the service sent one. After a challenge, the note starts with `bot challenge (<vendor>) on direct fetch`.
+- The `upstreams` list in [`/api/status`](/self-hosting/monitoring#upstreams), which needs no sign-in.
+
+`X-Source` stays the extractor. A fresh answer for a page fetched through the reference service, with `frontmatter=true`:
+
+```text
+HTTP/1.1 200 OK
+...
+X-Source: readability
+X-Upstream: my-fetcher
+X-Suggested-Filename: example-domain.md
+X-Quality: 0.2
+X-Share-Id: 5f7c051955a8f0a4cfbf33c9cbe87588
+...
+
+---
+title: Example Domain
+url: https://example.com/
+source: readability
+fetched: 2026-12-01T10:55:19.155Z
+quality: 0.2
+language: en
+extractor_reason: fetched via upstream my-fetcher (node-fetch) | trafilatura empty
+upstream: my-fetcher
+share_id: 5f7c051955a8f0a4cfbf33c9cbe87588
+---
+...
+```
+
+The value is stored with the conversion, so a cached answer carries the same header and field. The Markdown body gets no notice.
+
+On `/api/stream`, the `fetching` status event names the upstream:
+
+```text
+event: status
+data: {"stage":"fetching","url":"https://example.com/","upstream":"my-fetcher"}
+```
+
+## Errors
+
+A failed upstream answers `502` with `"code": "upstream_failed"`, the upstream's name and a reason. Nothing is cached.
+
+```json
+{"error":"Upstream \"my-fetcher\" failed: unreachable","code":"upstream_failed","upstream":"my-fetcher","reason":"unreachable"}
+```
+
+| `reason` | When |
+| --- | --- |
+| `timeout` | No answer within `timeout_ms`, or the 90-second limit ran out. |
+| `unreachable` | The connection failed. A redirect from the endpoint counts as a failed connection, because PullMD doesn't follow it. |
+| `bad_response` | The service answered with an HTTP error, with invalid JSON, with an answer that breaks the contract or with invalid base64. Also when the request can't be built within the contract, for example a URL longer than 8192 characters. |
+| `too_large` | The answer or the decoded body is over the size limit. |
+| `busy` | No free slot (`max_concurrency`) before the 90-second limit ran out. |
+| `not_configured` | A recipe names an upstream that isn't loaded. |
+
+`/api/stream` and the MCP `read_url` tool report the same text, `Upstream "my-fetcher" failed: unreachable`, as a plain error message without the other fields:
+
+```text
+event: error
+data: {"message":"Upstream \"my-fetcher\" failed: unreachable"}
+```
+
+The service's own error text never reaches the client. The log line has the upstream name, a request id, the duration and the reason, and for an HTTP error the start of the service's `error` text, up to 200 characters:
+
+```text
+[upstreams] my-fetcher request_id=8611b1554f98 2ms failed: unreachable (connection failed)
+```
+
+## The contract
+
+The `http_fetcher` type is one `POST` with a JSON body and one JSON answer. The contract is published as a JSON Schema with the definitions `request`, `response` and `error`: [upstream-http-fetcher.schema.json](pathname:///schemas/upstream-http-fetcher.schema.json).
+
+### Request
+
+```http
+POST /fetch
+Content-Type: application/json
+Authorization: Bearer <value of secret_env>
+
+{
+  "url": "https://example.com/article",
+  "timeout_ms": 30000,
+  "request_id": "a1b2c3d4e5f6",
+  "wait_for": ".article-body",
+  "wait_timeout_ms": 5000,
+  "mobile": false,
+  "user_agent": "Mozilla/5.0 ..."
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `url` | The page to fetch, up to 8192 characters. |
+| `timeout_ms` | The upstream's `timeout_ms`, or the time left of the 90-second limit if that is less. |
+| `request_id` | 12 random hex characters per call, for matching log lines. |
+| `wait_for`, `wait_timeout_ms`, `mobile` | Only when the recipe sets `fetch.wait_for`, `fetch.wait_timeout_ms` or `fetch.mobile_ua`. They mean something only to a service that drives a browser. |
+| `user_agent` | The user agent PullMD picked for this request. A hint the service may ignore. |
+
+`Authorization` is sent only when `secret_env` is set. Nothing else goes to the service: no cookies, no tokens, no user id, no client address and no `PULLMD_ALLOWED_HOSTS`.
+
+### Answer
+
+A successful call answers HTTP `200`:
+
+```json
+{
+  "status": 200,
+  "final_url": "https://example.com/article",
+  "content_type": "text/html; charset=utf-8",
+  "body": "<html>...</html>",
+  "body_encoding": "utf8",
+  "engine": "my-browser-1"
+}
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `status` | yes | HTTP status of the target page, `100` to `599`. |
+| `final_url` | yes | The address after all redirects, absolute, `http` or `https`, without credentials. |
+| `content_type` | yes | Content type of the target page, printable ASCII, up to 255 characters. |
+| `body` | yes | The page, as text or base64. |
+| `body_encoding` | no | `utf8` (default) or `base64`. |
+| `engine` | no | A short label for the logs and `extractor_reason`, matching `^[A-Za-z0-9._ -]{1,64}$`. A label that doesn't match is dropped and the answer stays valid. |
+
+Unknown fields are ignored.
+
+A `utf8` body is always read as UTF-8, whatever `content_type` or a `<meta charset>` says. To pass on the original bytes of a page in another encoding, use `base64`; PullMD then keeps the charset from `content_type`.
+
+`max_body_bytes` limits the decoded body. PullMD stops reading the whole JSON answer at `ceil(max_body_bytes * 4 / 3) + 65536` bytes. A `utf8` body with a lot of JSON escaping can hit that limit before its decoded size does, so send binary or large content as `base64`.
+
+A service error is any `4xx` or `5xx` status, ideally with a body like `{"error": "short text", "retryable": false}`. PullMD uses only the status for the reason (`bad_response`) and writes the `error` text to the log.
+
+### Health
+
+For `/api/status`, PullMD sends `GET` to the endpoint with its last path segment replaced by `health`: `http://fetcher:8080/fetch` becomes `http://fetcher:8080/health`. The check carries no `Authorization` header, so the health path must answer `200` without sign-in. A JSON answer with `"ok": false` counts as down. PullMD never calls it before a fetch.
+
+## Security
+
+PullMD treats the upstream as a trust boundary:
+
+- The target URL passes the [SSRF check](/self-hosting/ssrf-protection) before the call, and the reported `final_url` after it. The endpoint itself isn't checked, because only the operator sets it, so it may be internal.
+- The answer is untrusted: it is read with a size limit, and a broken answer fails that call without affecting anything else.
+- PullMD doesn't follow redirects from the endpoint, and checks TLS certificates on `https` endpoints. There is no setting to turn certificate checks off.
+
+The limit of these checks: the service resolves names and follows redirects itself. PullMD sees the URL it asked for and the `final_url` the service reports, not what the service loads in between, and a faulty service can report a wrong `final_url`. If the service can reach your internal network, a public page that redirects there, or loads content from there, reaches it through the service.
+
+### Network placement
+
+Run the service where it can't reach internal addresses: its own network segment, a firewall that blocks private ranges, or a separate host. Make the endpoint reachable from PullMD only. The reference service performs no address checks of its own.
+
+This compose example runs the reference service from a checkout of the repository, on its own Docker network, `pullmd-upstream`, shared only with `pullmd`. That keeps it away from the sidecars and your other containers. It doesn't block your LAN or the host: the service needs outbound access to fetch pages, so block private ranges with a firewall or run the service on a separate host.
+
+```yaml
+services:
+  pullmd:
+    # your existing pullmd service; add these lines to its lists
+    environment:
+      - PULLMD_UPSTREAMS_FILE=/data/upstreams.json
+      - MY_FETCHER_TOKEN=${MY_FETCHER_TOKEN:-}
+    networks:
+      - pullmd-internal
+      - pullmd-render
+      - pullmd-upstream
+
+  fetcher:
+    image: node:22-alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    user: node
+    volumes:
+      - ./examples/upstream-fetcher:/srv:ro
+    command: ["node", "/srv/server.js"]
+    environment:
+      - PORT=8080
+      - UPSTREAM_TOKEN=${MY_FETCHER_TOKEN:-}
+    networks:
+      - pullmd-upstream
+
+networks:
+  pullmd-upstream:
+    driver: bridge
+```
+
+With this file, the endpoint is `http://fetcher:8080/fetch`. The service publishes no port.
+
+## Example: a service that drives a browser
+
+This service loads the page in an ordinary headless Chromium through [Playwright](https://playwright.dev/) and returns the rendered HTML as `utf8`. It honors `wait_for`, `wait_timeout_ms` and `mobile`, and checks the bearer token. This listing was tested with Playwright 1.65.0 by calling it directly with a public page; its answer fits the contract. It wasn't run behind PullMD. It is a starting point, not a hardened service: like the reference service, it performs no address checks, so place it as described in [Network placement](#network-placement).
+
+```js
+// A fetch service that loads the page in a headless browser and returns the
+// rendered HTML. Needs the `playwright` package and its Chromium build.
+import http from 'node:http';
+import { chromium } from 'playwright';
+
+const PORT = Number(process.env.PORT) || 8080;
+const TOKEN = process.env.UPSTREAM_TOKEN || '';
+const MAX_BYTES = 10 * 1024 * 1024;
+
+const browser = await chromium.launch();
+process.on('SIGTERM', async () => {
+  await browser.close();
+  process.exit(0);
+});
+
+function send(res, status, body) {
+  res.writeHead(status, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(body));
+}
+
+async function readJson(req) {
+  let text = '';
+  for await (const chunk of req) {
+    text += chunk;
+    if (text.length > 64 * 1024) throw new Error('request too large');
+  }
+  return JSON.parse(text);
+}
+
+async function render(body) {
+  const context = await browser.newContext(
+    body.mobile ? { viewport: { width: 390, height: 844 }, isMobile: true } : {},
+  );
+  try {
+    const page = await context.newPage();
+    const response = await page.goto(body.url, {
+      timeout: body.timeout_ms,
+      waitUntil: 'domcontentloaded',
+    });
+    if (body.wait_for) {
+      await page.waitForSelector(body.wait_for, { timeout: body.wait_timeout_ms ?? 5000 })
+        .catch(() => {});
+    }
+    return {
+      status: response ? response.status() : 200,
+      final_url: page.url(),
+      html: await page.content(),
+    };
+  } finally {
+    await context.close();
+  }
+}
+
+http.createServer(async (req, res) => {
+  if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true });
+  if (req.method !== 'POST' || req.url !== '/fetch') return send(res, 404, { error: 'not found' });
+  if (TOKEN && req.headers.authorization !== `Bearer ${TOKEN}`) {
+    return send(res, 401, { error: 'unauthorized', retryable: false });
+  }
+
+  let body;
+  try {
+    body = await readJson(req);
+  } catch {
+    return send(res, 400, { error: 'invalid request', retryable: false });
+  }
+  if (typeof body.url !== 'string' || !/^https?:\/\//.test(body.url)) {
+    return send(res, 400, { error: 'url must be http or https', retryable: false });
+  }
+
+  try {
+    const { status, final_url, html } = await render(body);
+    if (Buffer.byteLength(html) > MAX_BYTES) {
+      return send(res, 413, { error: 'page too large', retryable: false });
+    }
+    return send(res, 200, {
+      status,
+      final_url,
+      content_type: 'text/html; charset=utf-8',
+      body: html,
+      body_encoding: 'utf8',
+      engine: 'headless-browser',
+    });
+  } catch {
+    return send(res, 502, { error: 'render failed', retryable: true });
+  }
+}).listen(PORT, () => console.log(`browser fetcher listening on port ${PORT}`));
+```
+
+The service returns HTML for every page, so it doesn't suit PDFs or other files. Use the reference service, or `base64`, for those.

@@ -44,6 +44,29 @@ Not security issues:
 - Extraction quality, sites that block or rate-limit the fetcher
 - Anything requiring a compromised host, container or `.env`
 
+## Upstreams: trust boundary and operator responsibility
+
+An operator can attach their own HTTP fetch services ("upstreams") that fetch
+pages in place of PullMD (see the
+[Upstreams](https://aeternalabshq.github.io/pullmd/self-hosting/upstreams)
+guide). Only the operator configures them, in a file on the server; no
+request parameter, header or MCP argument creates, changes or selects one.
+
+PullMD checks the requested URL against the address policy before it calls an
+upstream, and the `final_url` the upstream reports after. The upstream resolves
+names and follows redirects itself, so PullMD cannot see what it loads in
+between, and a faulty or dishonest upstream can report a wrong `final_url`.
+The upstream is a trust boundary in the operator's hands: run it in a network
+segment without access to internal networks and reachable only from PullMD.
+An upstream that can reach internal addresses, or that reports a wrong
+`final_url`, is an operator configuration problem, not a PullMD vulnerability.
+A request that reaches an internal address through PullMD's own checks
+(the requested URL or the reported `final_url`) is in scope.
+
+Upstreams are an extension point, not a way around a site's access controls.
+Whoever attaches a fetch service is responsible for the terms of use of the
+sites it fetches and for the applicable law.
+
 ## Known and accepted residuals
 
 The static fetch path (`lib/ssrf.js`) resolves a hostname, checks every

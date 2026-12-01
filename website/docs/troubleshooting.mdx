@@ -23,6 +23,23 @@ Check `GET /api/status` (are the sidecars up?) and the `X-Source` and `X-Quality
     ```
 
     The site answered with a Cloudflare or Bunny Shield challenge page ("Just a moment…", "Establishing a secure connection…"). PullMD doesn't solve these, and the headless browser is blocked by them too, so retrying won't help. Open the page in your browser, save it as HTML and send it to [`POST /api/html`](/guides/local-html).
+
+    If you run the instance, you can attach your own fetch service as an [upstream](/self-hosting/upstreams) that PullMD tries after a challenge. When the configured upstreams fail too, the message ends with `The configured upstreams could not fetch it either.`
+  </Accordion>
+  <Accordion title="502: upstream_failed">
+    ```json
+    {"error":"Upstream \"my-fetcher\" failed: unreachable","code":"upstream_failed","upstream":"my-fetcher","reason":"unreachable"}
+    ```
+
+    ```json
+    {"error":"Upstream \"my-fetchr\" failed: not_configured","code":"upstream_failed","upstream":"my-fetchr","reason":"not_configured"}
+    ```
+
+    The instance fetches this site through an [upstream](/self-hosting/upstreams), and that upstream failed. PullMD doesn't fall back to its own fetch. `/api/stream` and the MCP `read_url` tool report the same `error` text.
+
+    - `unreachable` or `timeout`: the fetch service is down or slow. Check `upstreams` in `/api/status` and the service's own log.
+    - `not_configured`: a recipe names an upstream that isn't loaded, because of a typo in the name or because the upstreams file was invalid or not found. Check `unknownUpstreams` in `/api/recipes/status` and the `[upstreams]` and `[recipes]` lines in the startup log.
+    - `bad_response`, `too_large` or `busy`: see [Errors](/self-hosting/upstreams#errors). The PullMD log has a line per failed call, starting with `[upstreams]`.
   </Accordion>
   <Accordion title="403: URL not allowed">
     The URL points at a private, loopback or metadata address, or its host name doesn't resolve. With `render=force` or `extractor=playwright`, it can also mean the page tried to navigate the browser to one of those addresses. That's server-side request forgery (SSRF) protection; see [SSRF protection](/self-hosting/ssrf-protection). To allow an internal host, set `PULLMD_ALLOWED_HOSTS`, and add it to the compose file's `environment:` list so it reaches the container.
@@ -59,7 +76,7 @@ Check `GET /api/status` (are the sidecars up?) and the `X-Source` and `X-Quality
     Sign-in is on and the request had no valid credentials. Send an API key as `Authorization: Bearer pmd_…` (create one under **Settings** in the web app). A key from another instance, or one that was revoked, gives the same error. See [Authentication](/self-hosting/authentication#api-keys).
   </Accordion>
   <Accordion title="A setting in .env has no effect">
-    The compose files (`docker-compose.yml` and `docker-compose.traefik.yml`) pass variables to the container one by one. As of v3.19.0, `PULLMD_ALLOWED_HOSTS`, `PULLMD_ALLOW_SIGNUP`, `PULLMD_ARTICLE_SERIES`, `PULLMD_COVERAGE_GUARD`, `PULLMD_EMBEDDED_IMAGES`, `PULLMD_EMBEDDED_IMAGES_MAX` and `PULLMD_FILENAME_DATE_PREFIX` aren't in the list. Add a line such as `- PULLMD_ALLOWED_HOSTS=${PULLMD_ALLOWED_HOSTS:-}` to the `pullmd` service.
+    The compose files (`docker-compose.yml` and `docker-compose.traefik.yml`) pass variables to the container one by one. As of v3.19.0, `PULLMD_ALLOWED_HOSTS`, `PULLMD_ALLOW_SIGNUP`, `PULLMD_ARTICLE_SERIES`, `PULLMD_COVERAGE_GUARD`, `PULLMD_EMBEDDED_IMAGES`, `PULLMD_EMBEDDED_IMAGES_MAX`, `PULLMD_FILENAME_DATE_PREFIX` and `PULLMD_UPSTREAMS_FILE` aren't in the list. Add a line such as `- PULLMD_ALLOWED_HOSTS=${PULLMD_ALLOWED_HOSTS:-}` to the `pullmd` service.
 
     Check what the container received:
 

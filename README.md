@@ -155,6 +155,8 @@ More: [Reddit and Hacker News guide](https://aeternalabshq.github.io/pullmd/guid
 | Health checks and stats | [Monitoring](https://aeternalabshq.github.io/pullmd/self-hosting/monitoring) |
 | Something doesn't work | [Troubleshooting](https://aeternalabshq.github.io/pullmd/troubleshooting) |
 
+If your instance can't fetch some sites directly (a blocked egress IP, a site that expects a real browser, a bot challenge), you can attach your own HTTP fetch service as an upstream. A site recipe assigns a site to it, or PullMD tries it after a detected bot challenge; the extraction stays in PullMD. You are responsible for what you attach and for the terms of use of the sites it fetches. See [Upstreams](https://aeternalabshq.github.io/pullmd/self-hosting/upstreams).
+
 AI tools can read the whole site as [`llms.txt`](https://aeternalabshq.github.io/pullmd/llms.txt). The docs live
 in [`website/`](./website); pages are Markdown, and pull requests are welcome.
 

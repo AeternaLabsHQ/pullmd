@@ -37,6 +37,19 @@ This response shows the Playwright sidecar down:
 - The endpoint needs no sign-in, so a monitor can poll it without credentials.
 - PullMD caches results for 5 seconds, and simultaneous requests share one check, so polling can't flood your sidecars.
 
+### Upstreams
+
+With [upstreams](/self-hosting/upstreams) configured, the response lists them under `upstreams`, with `name`, `type`, `status` (`ok` or `down`) and, when down, an `error` from the same list as the sidecars. This response shows one upstream down:
+
+```json
+{"ok":true,"version":"3.22.2","services":{"trafilatura":{"status":"not-configured"},"playwright":{"status":"not-configured"},"markitdown":{"status":"not-configured"}},"upstreams":[{"name":"my-fetcher","type":"http_fetcher","status":"down","error":"unreachable"}]}
+```
+
+- An upstream never changes `ok` or the HTTP status: a down upstream still answers `200`. Watch its `status` field if you want an alert.
+- The entry has no latency and no endpoint. The upstream names are visible to anyone who can reach the endpoint.
+- The check sends no `Authorization` header to the upstream's health URL. See [Health](/self-hosting/upstreams#health).
+- Without upstreams, the key is missing.
+
 ### Uptime Kuma
 
 Add a monitor of type **HTTP(s)** with the URL `https://pullmd.example.com/api/status` and accepted status codes `200-299`.
@@ -59,4 +72,4 @@ For a caller with access, an invalid `window` returns `"total": 0`. A sudden dro
 
 ## Recipes
 
-[`GET /api/recipes/status`](/reference/api/instance/check-site-recipes) returns `"ok": false` when one or more recipes were rejected. The response also lists loaded and rejected counts per recipe file. Check it after you change your recipes.
+[`GET /api/recipes/status`](/reference/api/instance/check-site-recipes) returns `"ok": false` when one or more recipes were rejected, or when a recipe names an upstream that isn't loaded (listed under `unknownUpstreams`). The response also lists loaded and rejected counts per recipe file. Check it after you change your recipes.

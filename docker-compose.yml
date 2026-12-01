@@ -91,11 +91,19 @@ services:
       - PULLMD_CONVERT_TIMEOUT_MS=${PULLMD_CONVERT_TIMEOUT_MS:-}
       - PULLMD_CONVERT_WORKERS=${PULLMD_CONVERT_WORKERS:-}
       - CACHE_DB=/data/cache.db
+      # Upstreams (your own fetch services), off by default. To attach one,
+      # uncomment these lines, the pullmd-upstream network below and the
+      # fetcher service at the end of this file, and create
+      # ./data/upstreams.json. The token variable is the one the file names
+      # in secret_env. See the Upstreams page of the documentation.
+      # - PULLMD_UPSTREAMS_FILE=/data/upstreams.json
+      # - MY_FETCHER_TOKEN=${MY_FETCHER_TOKEN:-}
     volumes:
       - ./data:/data
     networks:
       - pullmd-internal
       - pullmd-render
+      # - pullmd-upstream
     depends_on:
       - trafilatura
       - playwright
@@ -149,8 +157,32 @@ services:
     networks:
       - pullmd-internal
 
+  # Example fetch service: the reference service from examples/upstream-fetcher
+  # (needs a checkout of the repository next to this file). Its own network,
+  # shared only with pullmd, keeps it away from the sidecars. It still has
+  # outbound access, including your LAN: block private ranges with a firewall
+  # or run it on a separate host. Endpoint: http://fetcher:8080/fetch
+  # fetcher:
+  #   image: node:22-alpine
+  #   restart: unless-stopped
+  #   security_opt:
+  #     - no-new-privileges:true
+  #   cap_drop:
+  #     - ALL
+  #   user: node
+  #   volumes:
+  #     - ./examples/upstream-fetcher:/srv:ro
+  #   command: ["node", "/srv/server.js"]
+  #   environment:
+  #     - PORT=8080
+  #     - UPSTREAM_TOKEN=${MY_FETCHER_TOKEN:-}
+  #   networks:
+  #     - pullmd-upstream
+
 networks:
   pullmd-internal:
     driver: bridge
   pullmd-render:
     driver: bridge
+  # pullmd-upstream:
+  #   driver: bridge

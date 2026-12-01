@@ -94,7 +94,8 @@ A field appears only when it has a value.
 | `language` | Pages | Page language |
 | `image` | Pages | Open Graph or Twitter image |
 | `site` | Pages | Site name |
-| `extractor_reason` | Pages | Why this extractor won, or why the page was rendered |
+| `extractor_reason` | Pages | Why this extractor won, or why the page was rendered. For a page fetched through an upstream it starts with `fetched via upstream <name>`. |
+| `upstream` | Pages fetched through an [upstream](/self-hosting/upstreams) | The upstream's name |
 | `share_id` | Cached results | Share id. Open at `/s/<id>`. |
 | `subreddit`, `upvotes` | Reddit (`upvotes` also Hacker News) | Post details. `subreddit` starts with `r/`. |
 | `duration`, `views` | YouTube | Video length, and view count when the video page states one |
@@ -129,6 +130,7 @@ Unknown names are ignored with a warning at startup. If none of the names are va
 | `X-Share-Id` | Cached conversions | 32-character hex share id |
 | `X-Suggested-Filename` | Every conversion | A file name for saving the result, such as `example-domain.md` |
 | `X-Transcript-Status` | Fresh YouTube fetches | `ok`, `none`, `blocked` or `error` |
+| `X-Upstream` | `GET /api` results fetched through an [upstream](/self-hosting/upstreams), fresh or cached | The upstream's name, such as `my-fetcher` |
 | `X-Extracted`, `X-Extract-Confidence`, `X-Extract-Sections`, `X-Extract-Original-Tokens`, `X-Extract-Returned-Tokens` | Requests with `query` | See [Query-scoped extraction](/guides/query-scoped-extraction#read-the-result) |
 
 `/api/stream` can't send headers after the stream starts, so the `result` event carries `source`, `shareId` and `suggestedFilename` instead, plus `transcriptStatus` for fresh web conversions.
@@ -192,5 +194,5 @@ A file uploaded with `async=1` answers `202` with a job id, and a failed convers
 | `422` | Uploaded HTML has almost no content, or an uploaded file doesn't match its format. With `"code": "document_too_complex"`: the page or file is nested too deeply or too large to parse, on `GET /api`, `POST /api/html` and `POST /api/file` (see [Troubleshooting](/troubleshooting)). With `"code": "conversion_timeout"`: the conversion ran longer than `PULLMD_CONVERT_TIMEOUT_MS` in its worker. A conversion that runs out of worker memory answers `document_too_complex`. An async file job carries only `error` and `httpStatus`, not the `code`. |
 | `429` | Rate limit reached. Share-link, hosted figure and async file job lookups send a `Retry-After` header. |
 | `500` | Unexpected Reddit error, extraction failed on `POST /api/html`, or any other unexpected failure (`"code": "internal_error"`) |
-| `502` | The source or a sidecar failed. On `GET /api`, a site behind a bot-protection challenge adds `"code": "bot_challenge"` and the challenge's `vendor` to the body. |
+| `502` | The source or a sidecar failed. On `GET /api`, a site behind a bot-protection challenge adds `"code": "bot_challenge"` and the challenge's `vendor` to the body. A failed [upstream](/self-hosting/upstreams#errors) adds `"code": "upstream_failed"`, the `upstream` name and a `reason`. |
 | `503` | With `"code": "converter_busy"`: every conversion worker is busy and the queue is full or the wait was too long. Comes with `Retry-After: 5`, also on the status response of an async file job whose `httpStatus` is `503`. See [Troubleshooting](/troubleshooting). |

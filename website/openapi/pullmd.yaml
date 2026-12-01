@@ -139,6 +139,10 @@ components:
     X-Source:
       description: 'Which extractor produced the result: `cloudflare`, `readability`, `readability-fallback`, `trafilatura`, `playwright`, `recipe-content`, `coverage-guard`, `markitdown`, `youtube`, `reddit`, `hackernews`, `image-caption`, `audio-transcript`, `media-link`, `pdf-ocr`, `article-series`, or for uploads PullMD reads itself and files fetched as `text/plain` `email`, `text`, `markdown`, `subtitles`, `opendocument`, `rtf`, `calendar`, `contact`, `data`, `feed`, `notebook` or `code`.'
       schema: { type: string }
+    X-Upstream:
+      description: 'Name of the [upstream](/self-hosting/upstreams) that fetched the page, on fresh and cached results. Absent when PullMD fetched the page itself.'
+      schema: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,31}$' }
+      example: my-fetcher
     X-Quality:
       description: Extraction confidence from `0.0` to `1.0`. Not sent for uploads PullMD reads itself.
       schema: { type: number }
@@ -174,8 +178,13 @@ components:
       type: object
       properties:
         error: { type: string, description: What went wrong. }
-        code: { type: string, description: 'Machine-readable reason, when there is one. `bot_challenge`: the site is behind a bot-protection challenge; retrying won''t help. `document_too_complex` (with `422`): the HTML or XML is nested too deeply or too large to parse, or its conversion ran out of memory. `conversion_timeout` (with `422`): the conversion ran longer than `PULLMD_CONVERT_TIMEOUT_MS`; retrying won''t help. `converter_busy` (with `503`): every conversion worker is busy; try again after `Retry-After`. `internal_error` (with `500`): an unexpected failure; the details are in the server log. `invalid_body` (with `400`): the request body is not valid JSON. `payload_too_large` (with `413`): the body is over the size limit. `bad_request` (with another `4xx`): the request was rejected before a route handled it.' }
+        code: { type: string, description: 'Machine-readable reason, when there is one. `bot_challenge`: the site is behind a bot-protection challenge; retrying won''t help. `document_too_complex` (with `422`): the HTML or XML is nested too deeply or too large to parse, or its conversion ran out of memory. `conversion_timeout` (with `422`): the conversion ran longer than `PULLMD_CONVERT_TIMEOUT_MS`; retrying won''t help. `converter_busy` (with `503`): every conversion worker is busy; try again after `Retry-After`. `internal_error` (with `500`): an unexpected failure; the details are in the server log. `invalid_body` (with `400`): the request body is not valid JSON. `payload_too_large` (with `413`): the body is over the size limit. `bad_request` (with another `4xx`): the request was rejected before a route handled it. `upstream_failed` (with `502`): the upstream that fetches this site failed; see `upstream` and `reason`.' }
         vendor: { type: string, description: 'With `bot_challenge`: who served the challenge, `Cloudflare` or `Bunny Shield`.' }
+        upstream: { type: string, description: 'With `upstream_failed`: the name of the upstream.' }
+        reason:
+          type: string
+          enum: [timeout, unreachable, bad_response, too_large, busy, not_configured]
+          description: 'With `upstream_failed`: why the upstream failed. See [Upstreams](/self-hosting/upstreams#errors).'
     Conversion:
       type: object
       description: With `format=json`, the response is this JSON object.
@@ -204,6 +213,7 @@ components:
             twitterImage: { type: string, nullable: true, description: 'Image URL from the `twitter:image` meta tag.' }
             sourceUrl: { type: string, nullable: true, description: 'The URL that was converted. For `POST /api/html`, the `url` you passed; `null` for uploaded files.' }
             statusCode: { type: integer, nullable: true, description: 'HTTP status of the fetched page. `null` for HTML uploads and for files converted by MarkItDown; absent for files PullMD reads itself.' }
+            upstream: { type: string, description: 'Name of the [upstream](/self-hosting/upstreams) that fetched the page. Absent when PullMD fetched it itself.' }
             published: { type: string, nullable: true, description: 'Publication time as an ISO 8601 string, or `null` when the post has none. Present on cached Reddit and Hacker News results.' }
             upvotes: { type: integer, nullable: true, description: 'Post score, or `null` when the source has none. Present on cached Reddit and Hacker News results.' }
             contentLength: { type: integer, description: 'Length of the Markdown, in characters. Absent for Reddit, Hacker News and Cloudflare Markdown results.' }
@@ -273,6 +283,16 @@ components:
             trafilatura: { allOf: [{ $ref: '#/components/schemas/ServiceStatus' }], description: 'The Trafilatura sidecar, the second text extractor (`TRAFILATURA_URL`).' }
             playwright: { allOf: [{ $ref: '#/components/schemas/ServiceStatus' }], description: 'The Playwright sidecar, which renders JavaScript-heavy pages in headless Chromium (`PLAYWRIGHT_URL`).' }
             markitdown: { allOf: [{ $ref: '#/components/schemas/ServiceStatus' }], description: 'The MarkItDown sidecar, which converts documents such as PDF and Office files, and fetches YouTube transcripts (`MARKITDOWN_URL`).' }
+        upstreams:
+          type: array
+          description: 'One entry per configured [upstream](/self-hosting/upstreams), in the order of the upstreams file. Absent when none is configured. An upstream never changes `ok` or the HTTP status.'
+          items:
+            type: object
+            properties:
+              name: { type: string, description: The upstream's name. }
+              type: { type: string, enum: [http_fetcher] }
+              status: { type: string, enum: [ok, down] }
+              error: { type: string, description: 'With `down`: `timeout`, `unreachable`, `misconfigured`, `unhealthy` or `http <status>`.' }
         error: { type: string, description: '`check-failed` when the status check itself failed. `services` is empty then.' }
     StreamMessage:
       type: object
@@ -294,6 +314,7 @@ components:
                 source: { type: string, description: 'With `extracting`: the extractor at work. Same values as the `X-Source` header.' }
                 note: { type: string, description: 'With `extracting`: extra detail, such as why PDF OCR fell back.' }
                 reason: { type: string, description: 'With `rendering`: why the page is rendered in the browser.' }
+                upstream: { type: string, description: 'With `fetching`: the [upstream](/self-hosting/upstreams) that fetches the page, when one does.' }
             - title: result
               type: object
               properties:
@@ -359,6 +380,7 @@ paths:
           description: The page as Markdown.
           headers:
             X-Source: { $ref: '#/components/headers/X-Source' }
+            X-Upstream: { $ref: '#/components/headers/X-Upstream' }
             X-Quality: { $ref: '#/components/headers/X-Quality' }
             X-Share-Id: { $ref: '#/components/headers/X-Share-Id' }
             X-Suggested-Filename: { $ref: '#/components/headers/X-Suggested-Filename' }
@@ -438,7 +460,7 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: 'The converter is busy, try again shortly', code: converter_busy }
         '502':
-          description: The source could not be fetched or converted, Reddit rate-limited (`Reddit rate limit. Try again later.`) or blocked (`Reddit blocked the request.`) the request, or the site is behind a bot-protection challenge (`code` is `bot_challenge`).
+          description: The source could not be fetched or converted, Reddit rate-limited (`Reddit rate limit. Try again later.`) or blocked (`Reddit blocked the request.`) the request, or the site is behind a bot-protection challenge (`code` is `bot_challenge`), or the [upstream](/self-hosting/upstreams) that fetches this site failed (`code` is `upstream_failed`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -449,6 +471,9 @@ paths:
                 botChallenge:
                   summary: Bot-protection challenge
                   value: { error: 'Site is behind a bot-protection challenge (Cloudflare); PullMD does not solve these. Workaround: save the page from your browser and upload the HTML via POST /api/html.', code: bot_challenge, vendor: Cloudflare }
+                upstreamFailed:
+                  summary: Upstream failed
+                  value: { error: 'Upstream "my-fetcher" failed: unreachable', code: upstream_failed, upstream: my-fetcher, reason: unreachable }
   /api/html:
     post:
       tags: [Convert]
@@ -1168,6 +1193,8 @@ paths:
       description: |
         Reports whether each extraction sidecar answers. Returns `200` when every configured sidecar is up and `503` when one is down or degraded, so a plain HTTP monitor can watch it. A sidecar you never configured counts as healthy. Results are cached for 5 seconds.
 
+        With [upstreams](/self-hosting/upstreams) configured, `upstreams` lists their state. A down upstream doesn't change `ok` or the status code.
+
         See [Monitoring](/self-hosting/monitoring).
       security: []
       responses:
@@ -1230,7 +1257,7 @@ paths:
       tags: [Instance]
       operationId: getRecipesStatus
       summary: Check site recipes
-      description: How many [site recipes](/guides/site-recipes) loaded, how many were rejected and why, and which recipe frontmatter fields the allowlist dropped.
+      description: How many [site recipes](/guides/site-recipes) loaded, how many were rejected and why, which recipe frontmatter fields the allowlist dropped, and which recipes name an upstream that isn't loaded.
       security: []
       responses:
         '200':
@@ -1240,7 +1267,7 @@ paths:
               schema:
                 type: object
                 properties:
-                  ok: { type: boolean, description: '`true` when no recipe was rejected.' }
+                  ok: { type: boolean, description: '`true` when no recipe was rejected and every `fetch.upstream` names a loaded upstream.' }
                   loaded: { type: integer, description: 'Number of recipes in use, across all files.' }
                   rejected: { type: integer, description: 'Number of recipes that failed validation and were skipped. Check the container log for the reason.' }
                   sources:
@@ -1260,6 +1287,14 @@ paths:
                       properties:
                         recipe: { type: string, description: Recipe name. }
                         fields: { type: array, items: { type: string }, description: Fields of this recipe that are dropped. }
+                  unknownUpstreams:
+                    type: array
+                    description: 'Recipes whose `fetch.upstream` names an upstream that isn''t loaded. Requests for their pages fail with `upstream_failed` and the reason `not_configured`.'
+                    items:
+                      type: object
+                      properties:
+                        recipe: { type: string, description: Recipe name. }
+                        upstream: { type: string, description: The upstream name the recipe gives. }
               example: 
                 ok: true
                 loaded: 8
@@ -1267,6 +1302,7 @@ paths:
                 sources:
                   - { path: /app/site-recipes.default.json, loaded: 8, rejected: 0 }
                 filteredFrontmatterFields: []
+                unknownUpstreams: []
   /api/stats:
     get:
       tags: [Instance]
