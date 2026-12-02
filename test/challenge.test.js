@@ -17,6 +17,20 @@ const BUNNY_BODY = `<!DOCTYPE html><html><head><title>Establishing a secure conn
 <script src="/.bunny-shield/assets/shield-challenge.js"></script></head>
 <body data-pow="abc#def#1"><p>Submitting...</p><p>Request ID: <b>18ebe5ca</b></p></body></html>`;
 
+// Interstitial as served with HTTP 403: empty body, session cookie set by an
+// inline script, collector script in interstitial mode.
+const CENTINEL_BODY = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Some Site</title>
+<script nonce="n">document.cookie="_centinel=0000-1111; Path=/; Max-Age=10800; SameSite=Lax; Secure";window.__centinel={sessionId:"0000-1111",se:"abc",ks:[1,2]}</script>
+<script src="https://collector.example.public.centinelanalytica.com/script.js?m=i&site_key=pk_test&se=abc" defer></script>
+</head><body></body></html>`;
+
+// A real article on the same site loads the same collector for analytics.
+const CENTINEL_ARTICLE = `<!DOCTYPE html><html><head><title>Real article</title>
+<script src="https://collector.centinelanalytica.com/script.js?site_key=pk_test" async=""></script>
+<script>var ref = sessionStorage.getItem('_centinel_ref');</script></head><body><article>
+<h1>Real article</h1>${'<p>An ordinary paragraph of the article body, long enough to count.</p>'.repeat(20)}
+</article></body></html>`;
+
 const ARTICLE = `<!DOCTYPE html><html><head><title>Real article</title></head><body><article>
 <h1>Real article</h1>${'<p>Cloudflare is a CDN vendor. This paragraph is ordinary prose about it.</p>'.repeat(20)}
 </article></body></html>`;
@@ -26,6 +40,21 @@ describe('challenge detection helpers', () => {
     assert.equal(challengeVendorFromHeaders(headersOf({ 'cf-mitigated': 'challenge' })), 'Cloudflare');
     assert.equal(challengeVendorFromHeaders(headersOf({ 'cdn-challenge': 'true' })), 'Bunny Shield');
     assert.equal(challengeVendorFromHeaders(headersOf({ server: 'cloudflare' })), null);
+  });
+
+  it('counts the Centinel request id only on a blocking status', () => {
+    const h = headersOf({ 'x-centinel-request-id': 'fa55db84' });
+    assert.equal(challengeVendorFromHeaders(h, 403), 'Centinel');
+    assert.equal(challengeVendorFromHeaders(h, 429), 'Centinel');
+    // The header rides on every response of such a site, robots.txt included.
+    assert.equal(challengeVendorFromHeaders(h, 200), null);
+    assert.equal(challengeVendorFromHeaders(h, 404), null);
+    assert.equal(challengeVendorFromHeaders(h), null);
+  });
+
+  it('recognises the Centinel interstitial but not an article that loads its collector', () => {
+    assert.equal(challengeVendorFromBody(CENTINEL_BODY), 'Centinel');
+    assert.equal(challengeVendorFromBody(CENTINEL_ARTICLE), null);
   });
 
   it('recognises the interstitial bodies but not prose that mentions a vendor', () => {
@@ -64,6 +93,14 @@ describe('extractWeb + /api on challenge pages', () => {
       if (req.url === '/bunny-403-header') {
         res.writeHead(403, { 'content-type': 'text/html', 'cdn-challenge': 'true' });
         return res.end(BUNNY_BODY);
+      }
+      if (req.url === '/centinel-403') {
+        res.writeHead(403, { 'content-type': 'text/html; charset=utf-8', 'x-centinel-request-id': 'fa55db84' });
+        return res.end(CENTINEL_BODY);
+      }
+      if (req.url === '/centinel-article') {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'x-centinel-request-id': 'fa55db85' });
+        return res.end(CENTINEL_ARTICLE);
       }
       if (req.url === '/plain-403') {
         res.writeHead(403, { 'content-type': 'text/html' });
@@ -104,6 +141,20 @@ describe('extractWeb + /api on challenge pages', () => {
 
   it('throws BotChallengeError on a Bunny Shield 403 (header)', async () => {
     await assert.rejects(extractWeb(`${base}/bunny-403-header`, opts), (err) => err instanceof BotChallengeError && err.vendor === 'Bunny Shield');
+  });
+
+  it('throws BotChallengeError on a Centinel 403 (header plus status)', async () => {
+    await assert.rejects(extractWeb(`${base}/centinel-403`, opts), (err) => {
+      assert.ok(err instanceof BotChallengeError);
+      assert.equal(err.vendor, 'Centinel');
+      assert.equal(err.status, 403);
+      return true;
+    });
+  });
+
+  it('extracts a 200 page that carries the Centinel header and collector', async () => {
+    const r = await extractWeb(`${base}/centinel-article`, opts);
+    assert.match(r.markdown, /ordinary paragraph/);
   });
 
   it('a plain 403 without challenge markers keeps the generic fetch error', async () => {

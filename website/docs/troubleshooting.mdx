@@ -22,7 +22,7 @@ Check `GET /api/status` (are the sidecars up?) and the `X-Source` and `X-Quality
     { "error": "Site is behind a bot-protection challenge (Cloudflare); PullMD does not solve these. …", "code": "bot_challenge", "vendor": "Cloudflare" }
     ```
 
-    The site answered with a Cloudflare or Bunny Shield challenge page ("Just a moment…", "Establishing a secure connection…"). PullMD doesn't solve these, and the headless browser is blocked by them too, so retrying won't help. Open the page in your browser, save it as HTML and send it to [`POST /api/html`](/guides/local-html).
+    The site answered with a bot-protection challenge page, for example from Cloudflare or Bunny Shield ("Just a moment…", "Establishing a secure connection…"). PullMD doesn't solve these, and the headless browser is blocked by them too, so retrying won't help. Open the page in your browser, save it as HTML and send it to [`POST /api/html`](/guides/local-html).
 
     If you run the instance, you can attach your own fetch service as an [upstream](/self-hosting/upstreams) that PullMD tries after a challenge. When the configured upstreams fail too, the message ends with `The configured upstreams could not fetch it either.`
   </Accordion>
