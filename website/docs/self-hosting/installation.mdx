@@ -41,7 +41,7 @@ PUBLIC_URL=https://pullmd.example.com
 The compose file passes each variable to the container through its own line.
 
 <Warning title="Seven settings need an extra line">
-  `PULLMD_ALLOWED_HOSTS`, `PULLMD_ALLOW_SIGNUP`, `PULLMD_ARTICLE_SERIES`, `PULLMD_COVERAGE_GUARD`, `PULLMD_EMBEDDED_IMAGES`, `PULLMD_EMBEDDED_IMAGES_MAX` and `PULLMD_FILENAME_DATE_PREFIX` are not in the compose file's list as of v3.19.0, so setting them in `.env` alone has no effect. Add the ones you use to the `environment:` list of the `pullmd` service:
+  `PULLMD_ALLOWED_HOSTS`, `PULLMD_ALLOW_SIGNUP`, `PULLMD_ARTICLE_SERIES`, `PULLMD_COVERAGE_GUARD`, `PULLMD_EMBEDDED_IMAGES`, `PULLMD_EMBEDDED_IMAGES_MAX` and `PULLMD_FILENAME_DATE_PREFIX` are not in the compose file's list as of v3.22.2, so setting them in `.env` alone has no effect. Add the ones you use to the `environment:` list of the `pullmd` service:
 
   ```yaml
   services:
@@ -56,7 +56,7 @@ Every variable is listed in the [configuration reference](/reference/configurati
 
 ## Set the public URL
 
-`PUBLIC_URL` is the address people and agents use to reach PullMD. It's written into the `/help` page, the [Claude Code skill](/agents/claude-code-skill) bundle and share links in MCP results, and it's required for [OAuth](/agents/claude-ai-connector).
+`PUBLIC_URL` is the address people and agents use to reach PullMD. It's written into the `/help` page, the [Claude Code skill](/agents/claude-code-skill) bundle, share links in MCP results and [hosted figure](/guides/documents#hosted-figures) links, and it's required for [OAuth](/agents/claude-ai-connector).
 
 The default compose file sets it to `http://localhost:${PORT}`. Change it as soon as PullMD is reachable from anywhere else:
 
@@ -125,6 +125,7 @@ To develop PullMD, run the server with Node.js 22 (the version the Docker image 
 git clone https://github.com/AeternaLabsHQ/pullmd.git
 cd pullmd
 npm install
+mkdir data     # the server doesn't create it
 npm start      # http://localhost:3000
 npm test       # runs offline: real DNS lookups and outbound connections fail
 npx playwright install chromium   # once, for the browser tests

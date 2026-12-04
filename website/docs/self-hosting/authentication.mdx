@@ -102,7 +102,7 @@ PULLMD_ADMIN_PASSWORD=<admin-password>
 ```
 
 - Each user's history, archive and MCP `list_recent` show only their own conversions.
-- The cache itself is shared: if two users convert the same URL, they get the same cached copy and share id. Only the user whose request created the copy sees it in their history, archive and `list_recent`.
+- The cache itself is shared: if two users convert the same URL, they get the same cached copy and share id. A user whose request is served from the cache also sees it in their own history, archive and `list_recent`.
 - A user's delete removes the entry from their history only. The admin's delete removes the shared copy for everyone. A user's own [stored upload](/guides/documents#keep-an-upload) is the exception: their delete removes it for everyone.
 
 ### Close signup
@@ -115,7 +115,7 @@ PULLMD_ALLOW_SIGNUP=false
 
 `/signup` then returns `404` and the login page drops its "create an account" link. Create accounts with the [admin commands](#admin-commands).
 
-<Note title="Compose files omit this setting">As of v3.19.0, the compose files don't pass `PULLMD_ALLOW_SIGNUP` to the container. Add `- PULLMD_ALLOW_SIGNUP=${PULLMD_ALLOW_SIGNUP:-}` to the `pullmd` service's `environment:` list. See [Installation](/self-hosting/installation#configure).</Note>
+<Note title="Compose files omit this setting">As of v3.22.2, the compose files don't pass `PULLMD_ALLOW_SIGNUP` to the container. Add `- PULLMD_ALLOW_SIGNUP=${PULLMD_ALLOW_SIGNUP:-}` to the `pullmd` service's `environment:` list. See [Installation](/self-hosting/installation#configure).</Note>
 
 ## Admin commands
 

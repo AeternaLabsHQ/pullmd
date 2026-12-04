@@ -41,7 +41,7 @@ components:
     comments:
       name: comments
       in: query
-      description: Include the comment tree for Reddit and Hacker News links. `false` or `0` turns it off. Ignored for other URLs. A cached copy that has comments is served with them, so add `nocache` to fetch without comments.
+      description: Include the comment tree for Reddit and Hacker News links. `false` or `0` turns it off. Ignored for other URLs. Also applies when the cached copy has comments.
       schema: { type: boolean, default: true }
     comment_depth:
       name: comment_depth
@@ -410,7 +410,7 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: Post not found }
         '422':
-          description: 'The page is nested more than 256 levels deep or exceeds another parse budget (100,000 elements, 200,000 text nodes, 100,000 children of one element, 200,000 attributes, 1,000 attributes on one element), or its conversion ran out of memory (`"code": "document_too_complex"`). Or the conversion ran longer than `PULLMD_CONVERT_TIMEOUT_MS` (`"code": "conversion_timeout"`). A page over a limit in the static pass is not retried in the browser. On the automatic browser render, an over-limit rendered page keeps the static result; with `render=force` or `extractor=playwright` the request fails.'
+          description: 'The page is nested more than 256 levels deep or exceeds another parse budget (100,000 elements, 200,000 text nodes, 100,000 children of one element, 200,000 attributes, 1,000 attributes on one element), or its conversion ran out of memory (`"code": "document_too_complex"`). Or the conversion ran longer than `PULLMD_CONVERT_TIMEOUT_MS` (`"code": "conversion_timeout"`). A page over a limit in the static pass is not retried in the browser. On the automatic browser render, an over-limit rendered page keeps the static result; with `render=force` or `extractor=playwright` the request fails. With `query`, query extraction can return the same two codes, also for a cached page or a Reddit or Hacker News link.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -428,7 +428,7 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: Internal server error }
         '503':
-          description: 'Every conversion worker is busy and the queue is full, or the conversion waited 30 seconds for a worker (`"code": "converter_busy"`). If only the automatic browser render finds no worker, the static result is returned instead and is not cached.'
+          description: 'Every conversion worker is busy and the queue is full, or the conversion waited 30 seconds for a worker (`"code": "converter_busy"`). If only the automatic browser render finds no worker, the static result is returned instead and is not cached. Query extraction (`query`) uses the same workers and can return this too.'
           headers:
             Retry-After:
               description: Seconds to wait before trying again (`5`).
@@ -480,7 +480,7 @@ paths:
         content:
           text/html:
             schema: { type: string }
-            example: '<!doctype html><html><head><title>Saved page</title></head><body><article><h1>Saved page</h1><p>The article text.</p></article></body></html>'
+            example: '<!doctype html><html><head><title>Release checklist</title></head><body><article><h1>Release checklist</h1><p>Run through these steps before every release so nothing ships half-finished.</p><h2>Before tagging</h2><ul><li>Update the changelog with every user-facing change.</li><li>Run the full test suite on a clean checkout.</li><li>Bump the version in package.json.</li></ul></article></body></html>'
           application/xhtml+xml:
             schema: { type: string }
       responses:

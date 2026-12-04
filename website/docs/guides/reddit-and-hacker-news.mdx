@@ -37,7 +37,7 @@ A listing returns 30 stories from the Hacker News search API as a numbered list 
 
 | Parameter | Default | Effect |
 | --- | --- | --- |
-| `comments` | `true` | `false` or `0` returns the post without comments. A cached copy that includes comments is served unchanged, so add `nocache=true`. |
+| `comments` | `true` | `false` or `0` returns the post without comments, also when the cached copy includes them. |
 | `comment_depth` | `3` | How many levels of replies to include, or `all` for the whole thread. The MCP tool accepts `1` to `10` or `"all"`. |
 | `comment_limit` | no limit | Maximum number of top-level comments. The MCP tool accepts `1` to `500`. |
 | `lang` | `de` | Language of the comments heading: `## Kommentare` or `## Comments`. |
@@ -104,7 +104,7 @@ PullMD reads Reddit through Reddit's Data API, with the credentials of an existi
 | `400` | `Unsupported Reddit page: PullMD reads Reddit posts and subreddits, not …` | The link isn't a post, gallery or subreddit page. The JSON also has `"code": "reddit_unsupported_page"`. |
 | `404` | `Post not found` | The post was deleted or the link is wrong. |
 | `502` | `Reddit rate limit. Try again later.` | Too many requests. Slow down. |
-| `502` | `Reddit rejected the configured API credentials (REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET), token request returned 401` | Reddit refused the client ID or secret. The status at the end is `401` or `403`. |
+| `502` | `Reddit rejected the configured API credentials (REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET), token request returned 401` | Reddit refused the client ID or secret with `401`. A `403` from the token endpoint returns `Reddit blocked the request.` instead. |
 | `502` | `Reddit blocked the request.` | No credentials are set, or Reddit refused the request. Nothing is cached. |
 | `500` | `Internal server error` | Reddit returned another unexpected status. |
 

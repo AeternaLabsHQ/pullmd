@@ -133,7 +133,7 @@ These uploaded formats work without the MarkItDown sidecar. PullMD picks the rea
 | Subtitles: `.srt`, `.vtt` | Readable paragraphs without cue numbers, timestamps or styling. | `subtitles` |
 | OpenDocument: `.odt`, `.ods`, `.odp` | Headings, links, lists, tables and footnotes. Spreadsheets give one table per sheet, and presentations give one section per slide with speaker notes. | `opendocument` |
 | RTF: `.rtf` | Paragraphs, headings, links, lists and tables. | `rtf` |
-| Calendar: `.ics`, `.ical` | One section per event with start, end, location, organizer, attendees, recurrence and description. Times use the server's time zone. | `calendar` |
+| Calendar: `.ics`, `.ical` | One section per event with start, end, location, organizer, attendees, recurrence and description. Times use the time zone in the `TZ` environment variable of the `pullmd` container, or Europe/Berlin when `TZ` isn't set. | `calendar` |
 | Contacts: `.vcf`, `.vcard` | One section per card. | `contact` |
 | Data: `.csv`, `.tsv`, `.json`, `.jsonl`, `.xml` | CSV and TSV as a Markdown table, JSON and XML in a code block. | `data` |
 | Feeds: `.rss`, `.atom`, or `.xml` with an RSS or Atom root | The feed title, then one section per entry. | `feed` |
@@ -142,7 +142,7 @@ These uploaded formats work without the MarkItDown sidecar. PullMD picks the rea
 
 With `frontmatter=true`, e-mail results carry `title`, `author`, `published` and `source: email`.
 
-A file that doesn't match its format, such as an `.eml` file without mail headers, returns `422`. So does a file nested too deeply or too large to parse, with `"code": "document_too_complex"`: for example a spreadsheet with more than roughly 200,000 to 240,000 filled cells (fewer when the cells carry a lot of formatting), or an e-mail whose HTML part is over the [HTML limits](/guides/local-html#differences-from-a-url-conversion) and has no plain-text part. See [Troubleshooting](/troubleshooting). A conversion that runs longer than `PULLMD_CONVERT_TIMEOUT_MS` (60 seconds by default) returns `422` with `"code": "conversion_timeout"`, and when every conversion worker is busy you get `503` with `"code": "converter_busy"` and a `Retry-After` header. An upload with `async=1` reports each of these as a job with `status: "error"`, the message in `error` and the `httpStatus` (`422` or `503`), without the `code`; the status response for a `503` job carries the `Retry-After` header.
+A file that doesn't match its format, such as an `.eml` file without mail headers, returns `422`. So does a file nested too deeply or too large to parse, with `"code": "document_too_complex"`: for example an OpenDocument spreadsheet (`.ods`) with more than roughly 200,000 to 240,000 filled cells (fewer when the cells carry a lot of formatting), or an e-mail whose HTML part is over the [HTML limits](/guides/local-html#differences-from-a-url-conversion) and has no plain-text part. See [Troubleshooting](/troubleshooting). A conversion that runs longer than `PULLMD_CONVERT_TIMEOUT_MS` (60 seconds by default) returns `422` with `"code": "conversion_timeout"`, and when every conversion worker is busy you get `503` with `"code": "converter_busy"` and a `Retry-After` header. An upload with `async=1` reports each of these as a job with `status: "error"`, the message in `error` and the `httpStatus` (`422` or `503`), without the `code`; the status response for a `503` job carries the `Retry-After` header.
 
 ## Tables in PDFs: use OCR
 

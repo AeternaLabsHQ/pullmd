@@ -107,6 +107,8 @@ X-Extract-Returned-Tokens: 604
 
 With `frontmatter=true`, the same values appear in the YAML block as `extracted`, `extract_confidence`, `sections_selected`, `original_tokens` and `returned_tokens`. With `format=json`, they're in an `extract` object.
 
+Query extraction runs in the same worker threads as conversions, also when the page comes from the cache or is a Reddit or Hacker News link. So a request with `query` can return `422` with `"code": "conversion_timeout"` or `"code": "document_too_complex"`, or `503` with `"code": "converter_busy"` and `Retry-After: 5`. See [Errors](/reference/output-format#errors).
+
 ## Tips
 
 - The cache stores the full page, so several questions about the same URL within an hour cost one fetch. Each question is ranked against the cached copy.
