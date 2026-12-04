@@ -7,7 +7,7 @@ description: Every PullMD environment variable, grouped by what it controls, wit
 
 PullMD is configured with environment variables. With Docker Compose, put them in a `.env` file next to `docker-compose.yml` and run `docker compose up -d` to apply them. Every variable is optional unless marked.
 
-<Warning title="Compose passthrough">`PULLMD_ALLOWED_HOSTS`, `PULLMD_ALLOW_SIGNUP`, `PULLMD_ARTICLE_SERIES`, `PULLMD_COVERAGE_GUARD`, `PULLMD_EMBEDDED_IMAGES`, `PULLMD_EMBEDDED_IMAGES_MAX` and `PULLMD_FILENAME_DATE_PREFIX` (marked † below) aren't passed through by the compose files as of v3.19.0. Add a line for each one you use to the `pullmd` service's `environment:` list, for example `- PULLMD_ALLOWED_HOSTS=${PULLMD_ALLOWED_HOSTS:-}`.</Warning>
+<Warning title="Compose passthrough">`PULLMD_ALLOWED_HOSTS`, `PULLMD_ALLOW_SIGNUP`, `PULLMD_ARTICLE_SERIES`, `PULLMD_COVERAGE_GUARD`, `PULLMD_EMBEDDED_IMAGES`, `PULLMD_EMBEDDED_IMAGES_MAX` and `PULLMD_FILENAME_DATE_PREFIX` (marked † below) aren't passed through by the compose files as of v3.22.2. Add a line for each one you use to the `pullmd` service's `environment:` list, for example `- PULLMD_ALLOWED_HOSTS=${PULLMD_ALLOWED_HOSTS:-}`.</Warning>
 
 ## Server
 
@@ -93,7 +93,7 @@ There is no `PULLMD_LLM_MODEL`: the shared `PULLMD_LLM_*` settings cover the key
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `MARKITDOWN_YOUTUBE` | off | `true`, `1`, `yes` or `on` turns on [YouTube transcripts](/guides/youtube). Any other value leaves them off. Set on the `pullmd` service. |
+| `MARKITDOWN_YOUTUBE` | off | `true`, `1`, `yes` or `on`, in any case, turns on [YouTube transcripts](/guides/youtube). Any other value leaves them off. Set on the `pullmd` service. |
 | `MARKITDOWN_YT_TIMECODES` | `links` | `links`, `plain` or `none`. Set on the `markitdown` service. |
 | `MARKITDOWN_YT_CHUNK` | `30` | Transcript block length in seconds. `0` keeps each caption line. |
 | `MARKITDOWN_YT_LANGS` | first available | Preferred transcript languages, such as `de,en`. |
@@ -123,7 +123,7 @@ With the default of 64 MB, one user or address holds at most 16 MB of results. W
 
 ## Document conversion
 
-Set on the `pullmd` service. PullMD converts web pages, HTML uploads and the [formats it reads itself](/guides/documents#upload-formats-pullmd-reads-itself) in worker threads, so a document that is slow or memory-hungry to parse can't stall the server. Reddit and Hacker News conversions, and documents that go to the MarkItDown sidecar, don't use the workers.
+Set on the `pullmd` service. PullMD converts web pages, HTML uploads and the [formats it reads itself](/guides/documents#upload-formats-pullmd-reads-itself) in worker threads, so a document that is slow or memory-hungry to parse can't stall the server. Reddit and Hacker News conversions, and documents that go to the MarkItDown sidecar, don't use the workers. [Query extraction](/guides/query-scoped-extraction) (`query`) runs in the workers for every source, including Reddit, Hacker News and cached pages.
 
 | Variable | Default | Description |
 | --- | --- | --- |
@@ -155,7 +155,7 @@ PullMD enforces these limits, and none has a setting:
 | Conversions waiting for a worker | 16, for at most 30 seconds |
 | Login attempts | 10 per minute per address |
 | Signups | 5 per hour per address |
-| Unknown share-link lookups | 120 per minute per address |
+| Unknown share-link and hosted-figure (`/img/…`) lookups, counted together | 120 per minute per address |
 | Unknown async file job lookups | 120 per minute per address |
 | Async file jobs held | 100 in total, 3 per user or address |
 | Async file job still pending | Fails after 15 minutes |

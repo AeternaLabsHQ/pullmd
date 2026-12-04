@@ -40,13 +40,13 @@ claude.ai and Claude Desktop add remote MCP servers as custom connectors, and co
     ```
   </Step>
   <Step title="Add the connector">
-    In claude.ai, open **Settings → Connectors → Add custom connector** and enter:
+    In claude.ai, open **Settings → Customize → Connectors**, select **Add → Add custom connector**, enter a name and this URL, then select **Continue**:
 
     ```
     https://pullmd.example.com/mcp
     ```
 
-    Leave the OAuth client ID and secret empty. claude.ai finds PullMD's OAuth endpoints and registers itself.
+    On the next step, under **OAuth client**, select **Register automatically**, then select **Add**. claude.ai finds PullMD's OAuth endpoints and registers itself. PullMD doesn't support the default, **Use Claude’s published identity**.
   </Step>
   <Step title="Sign in and approve">
     The first time you use the connector, claude.ai sends you to PullMD's login page, then to a consent screen. Approve it and you're back in claude.ai with the three PullMD tools available.
@@ -74,7 +74,7 @@ PullMD implements the parts of OAuth 2.1 that MCP clients use: Dynamic Client Re
 
 ## Without OAuth
 
-With OAuth off, a reverse proxy can accept the API key as part of the URL path, because the connector dialog has no header field. This is a workaround from the community; OAuth replaces it.
+With OAuth off, a reverse proxy can accept the API key as part of the URL path. This is a workaround from the community; OAuth replaces it.
 
 ```caddy
 @bearer header Authorization "Bearer {$AUTH_TOKEN}"

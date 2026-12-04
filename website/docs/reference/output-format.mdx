@@ -28,7 +28,7 @@ Tables come out without padding spaces, which saves tokens. Reddit and Hacker Ne
 | `format` | `Content-Type` | Body |
 | --- | --- | --- |
 | `md` (default) | `text/markdown` | Markdown |
-| `text` | `text/plain` | The same content with heading markers, emphasis and quote markers removed. Links become `text (url)`, images become their URL, and unindented `*`, `+` and `-` bullets become `- `. Backslash escapes resolve to the bare character. Tables, ordered lists and horizontal rules keep their Markdown. Code blocks aren't protected: the same rules apply inside them, except that their backslash escapes stay. |
+| `text` | `text/plain` | The same content with heading markers, emphasis and quote markers removed. Links become `text (url)`, images become their URL (an inline `data:` image becomes its alt text), and unindented `*`, `+` and `-` bullets become `- `. Backslash escapes resolve to the bare character. Tables, ordered lists and horizontal rules keep their Markdown. Code blocks aren't protected: the same rules apply inside them, except that their backslash escapes stay. |
 | `json` | `application/json` | The Markdown and its metadata in one object |
 
 ### JSON
