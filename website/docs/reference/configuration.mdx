@@ -98,6 +98,7 @@ There is no `PULLMD_LLM_MODEL`: the shared `PULLMD_LLM_*` settings cover the key
 | `MARKITDOWN_YT_CHUNK` | `30` | Transcript block length in seconds. `0` keeps each caption line. |
 | `MARKITDOWN_YT_LANGS` | first available | Preferred transcript languages, such as `de,en`. |
 | `MARKITDOWN_YT_PROXY` | | HTTP(S) proxy for YouTube requests. |
+| `MARKITDOWN_YT_FALLBACK_TOKEN` | | Apify API token. When YouTube blocks a transcript request, the transcript is fetched through the `stonebridgeapi/youtube-transcript-api` Actor instead. See [YouTube transcripts](/guides/youtube#rate-limits-on-servers). |
 
 ## Reddit
 

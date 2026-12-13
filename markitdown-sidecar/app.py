@@ -23,6 +23,7 @@ CONVERT_MEM_MB = int(os.environ.get("MARKITDOWN_MEM_LIMIT_MB", "0") or 0)
 
 YT_LANGS = [s.strip() for s in os.environ.get("MARKITDOWN_YT_LANGS", "").split(",") if s.strip()]
 YT_PROXY = os.environ.get("MARKITDOWN_YT_PROXY")
+YT_FALLBACK_TOKEN = (os.environ.get("MARKITDOWN_YT_FALLBACK_TOKEN") or "").strip()
 YT_TIMECODES_DEFAULT = (os.environ.get("MARKITDOWN_YT_TIMECODES", "links") or "links").lower()
 try:
     YT_CHUNK_DEFAULT = int(os.environ.get("MARKITDOWN_YT_CHUNK", "30"))
@@ -62,13 +63,29 @@ def _yt_api():
     return YouTubeTranscriptApi()
 
 
+def _yt_fallback(video_id, langs):
+    """Transcript through the stonebridgeapi/youtube-transcript-api Apify Actor on
+    MARKITDOWN_YT_FALLBACK_TOKEN. Only called when YouTube blocked the direct fetch.
+    Like the direct path, it prefers `langs` and falls back to the default track."""
+    from stonebridgeapi import Client, get_transcript
+    t = get_transcript(
+        video_id,
+        language=langs or None,
+        include_metadata=False,
+        include_chapters=False,
+        # PullMD gives the sidecar 30 s for the whole /youtube request.
+        client=Client(token=YT_FALLBACK_TOKEN, timeout=20),
+    )
+    return [(s.start, s.text) for s in t.segments]
+
+
 def _fetch_snippets(video_id):
     """List of (start_seconds, text), status. [] on any failure (never raises)."""
     try:
         api = _yt_api()
     except Exception:
         return [], "error"
-    return fetch_snippets(api, video_id, YT_LANGS)
+    return fetch_snippets(api, video_id, YT_LANGS, _yt_fallback if YT_FALLBACK_TOKEN else None)
 
 
 def _yt_metadata(body):
@@ -169,7 +186,8 @@ async def youtube(request: Request):
         chunk = YT_CHUNK_DEFAULT
 
     meta = _yt_metadata(body)
-    snippets, status = _fetch_snippets(video_id)
+    # In a thread: the fetch (and the fallback, when it runs) blocks for seconds.
+    snippets, status = await asyncio.to_thread(_fetch_snippets, video_id)
     transcript = _format_transcript(snippets, video_id, timecodes, chunk)
 
     if transcript:

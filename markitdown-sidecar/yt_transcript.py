@@ -10,7 +10,12 @@ an honest story instead of always claiming "no transcript available":
     none    -> the video genuinely has no (accessible) transcript
     blocked -> a transcript EXISTS but YouTube rate-limited the fetch (HTTP 429)
     error   -> some other failure while fetching
+
+An optional `fallback` callable is tried only when the result is `blocked`.
 """
+import logging
+
+log = logging.getLogger(__name__)
 
 # Exception class names (matched by __name__ to stay version-resilient) that mean
 # "YouTube rate-limited / blocked us" — youtube_transcript_api raises these on 429.
@@ -39,12 +44,29 @@ def _classify_other(exc):
     return "none" if type(exc).__name__ in _NONE_NAMES else "error"
 
 
-def fetch_snippets(api, video_id, yt_langs):
+def fetch_snippets(api, video_id, yt_langs, fallback=None):
     """Return (list_of_(start_seconds, text), status). Never raises.
 
     `api` is a ready youtube_transcript_api client (injected for testability).
     `yt_langs` is the preferred language list (may be empty).
+    `fallback`, if given, is called as fallback(video_id, yt_langs) when YouTube
+    blocks the fetch. It returns a list of (start_seconds, text) and may raise;
+    exceptions are classified by name like the direct fetch.
     """
+    snippets, status = _fetch_direct(api, video_id, yt_langs)
+    if status != "blocked" or fallback is None:
+        return snippets, status
+    try:
+        snippets = [(float(st), tx) for st, tx in fallback(video_id, yt_langs)]
+    except Exception as e:
+        if type(e).__name__ in _NONE_NAMES:
+            return [], "none"
+        log.warning("YouTube transcript fallback failed for %s: %s: %s", video_id, type(e).__name__, e)
+        return [], "blocked"
+    return (snippets, "ok") if snippets else ([], "blocked")
+
+
+def _fetch_direct(api, video_id, yt_langs):
     def to_list(ft):
         return [(float(s.start), s.text) for s in ft]
 

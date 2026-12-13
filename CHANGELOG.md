@@ -11,6 +11,10 @@ Self-hosters should consult [`MIGRATION.md`](./MIGRATION.md) when upgrading acro
 
 ## [Unreleased]
 
+### Added
+
+- **YouTube transcript fallback for blocked servers.** With `MARKITDOWN_YT_FALLBACK_TOKEN` set to an Apify API token, a transcript request that YouTube blocks (`IpBlocked`, `RequestBlocked`, HTTP 429) is fetched through the `stonebridgeapi/youtube-transcript-api` Actor instead of returning `blocked`. YouTube is still asked first; videos without a transcript are never retried. Off when the variable is unset.
+
 ## [3.22.2] - 2026-11-28
 
 ### Fixed

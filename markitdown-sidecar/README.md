@@ -33,4 +33,6 @@ Per-request headers (override env defaults):
 
 Env defaults: `MARKITDOWN_YT_TIMECODES`, `MARKITDOWN_YT_CHUNK`,
 `MARKITDOWN_YT_LANGS` (e.g. `de,en`; falls back to first available),
-`MARKITDOWN_YT_PROXY` (datacenter IPs are often blocked).
+`MARKITDOWN_YT_PROXY` (datacenter IPs are often blocked),
+`MARKITDOWN_YT_FALLBACK_TOKEN` (Apify token; when YouTube blocks the transcript
+request, it is fetched through the `stonebridgeapi/youtube-transcript-api` Actor).

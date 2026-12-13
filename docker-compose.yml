@@ -141,6 +141,7 @@ services:
       - MARKITDOWN_YT_CHUNK=${MARKITDOWN_YT_CHUNK:-30}
       - MARKITDOWN_YT_LANGS=${MARKITDOWN_YT_LANGS:-}
       - MARKITDOWN_YT_PROXY=${MARKITDOWN_YT_PROXY:-}
+      - MARKITDOWN_YT_FALLBACK_TOKEN=${MARKITDOWN_YT_FALLBACK_TOKEN:-}
       # Per-conversion wall-clock timeout (s); 0 disables. The conversion runs
       # in a disposable child process so a timeout/OOM can't take the server down.
       - MARKITDOWN_CONVERT_TIMEOUT=${MARKITDOWN_CONVERT_TIMEOUT:-60}

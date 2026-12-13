@@ -113,6 +113,78 @@ def test_preferred_lang_miss_falls_through_to_list():
     assert snippets == [(0.0, "hallo")], snippets
 
 
+class AuthenticationError(Exception):
+    pass
+
+
+class _Fallback:
+    """Records calls; returns `result` or raises `exc`."""
+
+    def __init__(self, result=None, exc=None):
+        self.calls = []
+        self._result = result if result is not None else []
+        self._exc = exc
+
+    def __call__(self, video_id, yt_langs):
+        self.calls.append((video_id, yt_langs))
+        if self._exc:
+            raise self._exc
+        return self._result
+
+
+def test_blocked_uses_fallback():
+    fb = _Fallback(result=[(0.0, "via fallback"), (3.5, "second")])
+    api = _FakeApi(fetch_exc=RequestBlocked("blocked"))
+    snippets, status = fetch_snippets(api, "vid", ["de", "en"], fb)
+    assert status == "ok", status
+    assert snippets == [(0.0, "via fallback"), (3.5, "second")], snippets
+    assert fb.calls == [("vid", ["de", "en"])], fb.calls
+
+
+def test_blocked_content_fetch_uses_fallback():
+    # list works, the content fetch gets 429
+    t = _Transcript(exc=IpBlocked("429"), lang="de")
+    fb = _Fallback(result=[(1.0, "hallo")])
+    snippets, status = fetch_snippets(_FakeApi(transcripts=[t]), "vid", [], fb)
+    assert status == "ok", status
+    assert snippets == [(1.0, "hallo")], snippets
+    assert fb.calls == [("vid", [])], fb.calls
+
+
+def test_blocked_without_fallback_stays_blocked():
+    _, status = fetch_snippets(_FakeApi(list_exc=IpBlocked("429")), "vid", [], None)
+    assert status == "blocked", status
+
+
+def test_fallback_not_called_unless_blocked():
+    ok = _Transcript(snippets=[_Snippet(0.0, "direct")])
+    cases = [
+        (_FakeApi(transcripts=[ok]), "ok"),
+        (_FakeApi(list_exc=TranscriptsDisabled("no captions")), "none"),
+        (_FakeApi(transcripts=[]), "none"),
+        (_FakeApi(list_exc=ValueError("boom")), "error"),
+    ]
+    for api, expected in cases:
+        fb = _Fallback(result=[(0.0, "should not be used")])
+        snippets, status = fetch_snippets(api, "vid", [], fb)
+        assert status == expected, (expected, status)
+        assert fb.calls == [], fb.calls
+        assert ("should not be used" not in [tx for _, tx in snippets]), snippets
+
+
+def test_fallback_no_transcript_is_none():
+    fb = _Fallback(exc=TranscriptsDisabled("no captions"))
+    snippets, status = fetch_snippets(_FakeApi(list_exc=RequestBlocked("blocked")), "vid", [], fb)
+    assert (snippets, status) == ([], "none"), (snippets, status)
+
+
+def test_fallback_failure_stays_blocked():
+    for fb in (_Fallback(exc=AuthenticationError("token rejected")), _Fallback(result=[])):
+        snippets, status = fetch_snippets(_FakeApi(list_exc=RequestBlocked("blocked")), "vid", [], fb)
+        assert (snippets, status) == ([], "blocked"), (snippets, status)
+        assert len(fb.calls) == 1, fb.calls
+
+
 def test_format_transcript_none_timecodes_per_snippet():
     out = _format_transcript([(0.0, "a"), (65.0, "b")], "vid", "none", 0)
     assert out == "a\n\nb", out
