@@ -140,7 +140,7 @@ components:
       description: 'Which extractor produced the result: `cloudflare`, `readability`, `readability-fallback`, `trafilatura`, `playwright`, `recipe-content`, `coverage-guard`, `markitdown`, `youtube`, `reddit`, `hackernews`, `image-caption`, `audio-transcript`, `media-link`, `pdf-ocr`, `article-series`, or for uploads PullMD reads itself and files fetched as `text/plain` `email`, `text`, `markdown`, `subtitles`, `opendocument`, `rtf`, `calendar`, `contact`, `data`, `feed`, `notebook` or `code`.'
       schema: { type: string }
     X-Upstream:
-      description: 'Name of the [upstream](/self-hosting/upstreams) that fetched the page, on fresh and cached results. Absent when PullMD fetched the page itself.'
+      description: 'Name of the [upstream](/self-hosting/upstreams) that fetched the page, on fresh and cached results. Absent when PullMD fetched the page itself. On YouTube results it stands for the video page, not the transcript.'
       schema: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,31}$' }
       example: my-fetcher
     X-Quality:

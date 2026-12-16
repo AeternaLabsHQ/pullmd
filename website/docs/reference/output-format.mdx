@@ -130,7 +130,7 @@ Unknown names are ignored with a warning at startup. If none of the names are va
 | `X-Share-Id` | Cached conversions | 32-character hex share id |
 | `X-Suggested-Filename` | Every conversion | A file name for saving the result, such as `example-domain.md` |
 | `X-Transcript-Status` | Fresh YouTube fetches | `ok`, `none`, `blocked` or `error` |
-| `X-Upstream` | `GET /api` results fetched through an [upstream](/self-hosting/upstreams), fresh or cached | The upstream's name, such as `my-fetcher` |
+| `X-Upstream` | `GET /api` results fetched through an [upstream](/self-hosting/upstreams), fresh or cached | The upstream's name, such as `my-fetcher`. On YouTube results it stands for the video page, not the transcript |
 | `X-Extracted`, `X-Extract-Confidence`, `X-Extract-Sections`, `X-Extract-Original-Tokens`, `X-Extract-Returned-Tokens` | Requests with `query` | See [Query-scoped extraction](/guides/query-scoped-extraction#read-the-result) |
 
 `/api/stream` can't send headers after the stream starts, so the `result` event carries `source`, `shareId` and `suggestedFilename` instead, plus `transcriptStatus` for fresh web conversions.

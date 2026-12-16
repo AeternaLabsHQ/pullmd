@@ -85,7 +85,15 @@ YouTube heavily rate-limits transcript requests from data-center IP ranges. If P
 MARKITDOWN_YT_PROXY=http://user:pass@proxy.example.com:8080
 ```
 
-The proxy doesn't cover the request PullMD makes for the video page itself. If that request is blocked, the response is `502` before the transcript step.
+The proxy doesn't cover the request PullMD makes for the video page itself. If that request is blocked, the response is `502` before the transcript step. To fetch the video page another way, attach an [upstream](/self-hosting/upstreams) and assign YouTube to it with a [site recipe](/guides/site-recipes):
+
+```json
+[
+  { "name": "youtube-page", "host": ["youtube.com", "*.youtube.com", "youtu.be"], "fetch": { "upstream": "my-fetcher" } }
+]
+```
+
+The sidecar still asks YouTube for the transcript itself, so keep the proxy setting if transcripts are blocked too.
 
 ## Frontmatter fields
 

@@ -239,15 +239,17 @@ describe('challenge chain', () => {
     assert.deepEqual(logs, []);
   });
 
-  it('leaves a YouTube URL with a challenge alone', async () => {
+  it('uses the chain for a YouTube URL like for any page', async () => {
     const prev = process.env.MARKITDOWN_YOUTUBE; process.env.MARKITDOWN_YOUTUBE = 'true';
     try {
       const client = stubClient();
-      await assert.rejects(extractWeb('https://www.youtube.com/watch?v=abc123', {
+      const r = await extractWeb('https://www.youtube.com/watch?v=abc123', {
         fetch: headerChallenge, upstreams: registry('a'), upstreamClient: client, upstreamLog: () => {},
         youtubeClient: async () => ({ markdown: 'transcript text', title: 'Video', fields: {} }),
-      }), (e) => e instanceof BotChallengeError && e.upstreamsTried === false);
-      assert.deepEqual(client.calls, []);
+      });
+      assert.deepEqual(client.calls, ['a']);
+      assert.equal(r.source, 'youtube');
+      assert.equal(r.metadata.upstream, 'a');
     } finally {
       if (prev === undefined) delete process.env.MARKITDOWN_YOUTUBE; else process.env.MARKITDOWN_YOUTUBE = prev;
     }

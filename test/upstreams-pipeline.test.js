@@ -267,22 +267,28 @@ describe('recipe upstream in the web pipeline', () => {
     assert.equal(fetch.count(), 0);
   });
 
-  it('leaves a YouTube URL to the direct fetch', async () => {
+  it('fetches the page of a YouTube URL through the upstream, transcript from the sidecar', async () => {
     const prev = process.env.MARKITDOWN_YOUTUBE; process.env.MARKITDOWN_YOUTUBE = 'true';
     try {
       let direct = 0;
+      let sidecarHtml = null;
       const client = stubClient();
       const url = 'https://www.youtube.com/watch?v=abc123';
       const r = await extractWeb(url, {
         fetch: async () => { direct++; return new Response(ARTICLE, { headers: { 'content-type': 'text/html' } }); },
         upstreams: registry('up1'), upstreamClient: client,
         recipes: recipes({ upstream: 'up1' }, 'www.youtube.com'),
-        youtubeClient: async () => ({ markdown: 'transcript text', title: 'Video', fields: {} }),
+        youtubeClient: async (html) => {
+          sidecarHtml = html;
+          return { markdown: 'transcript text', title: 'Video', fields: {} };
+        },
       });
-      assert.equal(client.calls.length, 0);
-      assert.equal(direct, 1);
+      assert.equal(client.calls.length, 1);
+      assert.equal(direct, 0);
+      assert.equal(sidecarHtml, ARTICLE);
       assert.equal(r.source, 'youtube');
-      assert.equal(r.metadata.upstream, undefined);
+      assert.match(r.markdown, /transcript text/);
+      assert.equal(r.metadata.upstream, 'up1');
     } finally {
       if (prev === undefined) delete process.env.MARKITDOWN_YOUTUBE; else process.env.MARKITDOWN_YOUTUBE = prev;
     }
