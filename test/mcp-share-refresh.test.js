@@ -153,6 +153,20 @@ describe('share refresh - snapshot rows', () => {
     };
   }
 
+  it('keeps a YouTube snapshot when the new result must not be stored', async () => {
+    const calls = [];
+    const entry = {
+      url: 'https://www.youtube.com/watch?v=abc123', source: 'youtube', title: 'Video',
+      markdown: '# Video\n\n## Transcript\n\nhello',
+    };
+    const r = await refreshShareEntry(entry, {
+      ...deps(calls),
+      extractWeb: async () => ({ title: 'Video', markdown: '# Video\n\nPage text.', source: 'readability', metadata: {}, noStore: true }),
+    });
+    assert.deepEqual(r, { markdown: entry.markdown, source: 'youtube', refreshed: false });
+    assert.deepEqual(calls, []);
+  });
+
   it('returns the snapshot for source pdf-ocr', async () => {
     const calls = [];
     const entry = { url: OCR_URL, markdown: OCR_MD, source: 'pdf-ocr', title: 'Scan' };
