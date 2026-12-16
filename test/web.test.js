@@ -996,6 +996,25 @@ describe('extractWeb - YouTube routing', () => {
     if (prev === undefined) delete process.env.MARKITDOWN_YOUTUBE; else process.env.MARKITDOWN_YOUTUBE = prev;
   });
 
+  it('does not cache the stand-in page when the youtube sidecar gave no answer', async () => {
+    const prev = process.env.MARKITDOWN_YOUTUBE; process.env.MARKITDOWN_YOUTUBE = 'true';
+    const prevUrl = process.env.MARKITDOWN_URL;
+    const run = () => extractWeb('https://www.youtube.com/watch?v=abc123', { fetch: ytFetch(), youtubeClient: async () => null });
+    try {
+      process.env.MARKITDOWN_URL = 'http://markitdown:8003/convert';
+      const down = await run();
+      assert.notEqual(down.source, 'youtube');
+      assert.equal(down.noStore, true, 'a page without its transcript must not be cached');
+
+      delete process.env.MARKITDOWN_URL;
+      const absent = await run();
+      assert.ok(!absent.noStore, 'without a sidecar the page is the lasting result and stays cacheable');
+    } finally {
+      if (prev === undefined) delete process.env.MARKITDOWN_YOUTUBE; else process.env.MARKITDOWN_YOUTUBE = prev;
+      if (prevUrl === undefined) delete process.env.MARKITDOWN_URL; else process.env.MARKITDOWN_URL = prevUrl;
+    }
+  });
+
   it('does NOT route YouTube when disabled', async () => {
     const prev = process.env.MARKITDOWN_YOUTUBE; delete process.env.MARKITDOWN_YOUTUBE;
     let called = false;

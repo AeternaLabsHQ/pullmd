@@ -37,7 +37,7 @@ PullMD picks a path for each URL based on what it is, checks the result, and tri
   </Step>
 </Steps>
 
-If an image or audio provider isn't configured, PullMD treats the URL as a web page. If OCR isn't configured or fails, PDFs go to MarkItDown. If the MarkItDown sidecar is down when a YouTube link arrives, PullMD falls through to static HTML extraction. If Trafilatura is down, Readability alone is used. If the browser render fails, PullMD keeps the static result. Document conversion has no fallback: with MarkItDown down or not configured, PullMD returns `502`.
+If an image or audio provider isn't configured, PullMD returns a heading and a link to the file, with `X-Source: media-link`. If OCR isn't configured or fails, PDFs go to MarkItDown. If the MarkItDown sidecar is down when a YouTube link arrives, PullMD falls through to static HTML extraction. If Trafilatura is down, Readability alone is used. If the browser render fails, PullMD keeps the static result. Document conversion has no fallback: with MarkItDown down or not configured, PullMD returns `502`.
 
 ## When PullMD renders in a browser
 

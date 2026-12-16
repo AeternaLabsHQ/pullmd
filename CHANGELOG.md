@@ -18,6 +18,8 @@ Self-hosters should consult [`MIGRATION.md`](./MIGRATION.md) when upgrading acro
 ### Fixed
 
 - **One more bot-protection interstitial is recognised.** A provider that answers `403` with an empty page and a session-cookie script, and tags every response of the site with its own request-id header, came through as a bare `Page fetch failed with status 403`; with upstreams configured, the `on_challenge` chain never ran. Its header now counts on `403` and `429` only, since the same header rides on ordinary `200` pages, and a narrow body check catches the interstitial when the header is missing. Such sites answer `502` with `"code": "bot_challenge"` and go on to the `on_challenge` upstreams.
+- **A slow YouTube transcript no longer holds up the markitdown sidecar.** The transcript fetch ran in the sidecar's event loop, so document conversions and other videos waited until YouTube answered. It now runs in a thread (pointed out by [@K-Jadeja](https://github.com/K-Jadeja) in [#117](https://github.com/AeternaLabsHQ/pullmd/pull/117)) and has a time limit: 10 seconds per request to YouTube, 20 seconds in total. After that the transcript status is `error`, and the result is not cached. Needs the new `pullmd-markitdown` image.
+- **A YouTube page without its transcript is not cached when the markitdown sidecar gives no answer.** PullMD then falls back to the ordinary page extraction, and the cache kept that result in place of the transcript. The next request tries the sidecar again, and a share link keeps its earlier version.
 
 ## [3.22.2] - 2026-11-28
 

@@ -9,8 +9,15 @@ an honest story instead of always claiming "no transcript available":
     ok      -> snippets were retrieved
     none    -> the video genuinely has no (accessible) transcript
     blocked -> a transcript EXISTS but YouTube rate-limited the fetch (HTTP 429)
-    error   -> some other failure while fetching
+    error   -> some other failure while fetching, or the time limit ran out
 """
+import asyncio
+import time
+
+# One transcript takes several requests (video page, track list, one or more
+# tracks). The whole fetch stays below the 30 s PullMD waits for the sidecar.
+FETCH_TIMEOUT = 20
+REQUEST_TIMEOUT = 10
 
 # Exception class names (matched by __name__ to stay version-resilient) that mean
 # "YouTube rate-limited / blocked us" — youtube_transcript_api raises these on 429.
@@ -78,6 +85,36 @@ def fetch_snippets(api, video_id, yt_langs):
         return [], ("blocked" if blocked else "error")
     except Exception:
         return [], "error"
+
+
+async def fetch_in_thread(fetch, video_id, timeout=FETCH_TIMEOUT):
+    """Run the blocking `fetch(video_id)` in a thread, so the event loop keeps
+    serving other requests. Returns ([], "error") when `timeout` seconds pass."""
+    try:
+        return await asyncio.wait_for(asyncio.to_thread(fetch, video_id), timeout)
+    except asyncio.TimeoutError:
+        return [], "error"
+
+
+def limited_session(session_cls, request_timeout=REQUEST_TIMEOUT, total_timeout=FETCH_TIMEOUT,
+                    now=time.monotonic):
+    """A `session_cls` (requests.Session) instance with a timeout on every request.
+
+    youtube_transcript_api sets none. Cancelling fetch_in_thread does not end its
+    thread, so the session also refuses requests once `total_timeout` has passed.
+    """
+    deadline = now() + total_timeout
+
+    class LimitedSession(session_cls):
+        def request(self, method, url, **kwargs):
+            remaining = deadline - now()
+            if remaining <= 0:
+                raise TimeoutError("transcript fetch exceeded its time limit")
+            wanted = kwargs.get("timeout")
+            kwargs["timeout"] = min(request_timeout if wanted is None else wanted, remaining)
+            return super().request(method, url, **kwargs)
+
+    return LimitedSession()
 
 
 def _fmt_ts(seconds):
