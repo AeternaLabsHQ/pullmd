@@ -10,7 +10,7 @@ from fastapi import FastAPI, Request, HTTPException
 from markitdown import MarkItDown, StreamInfo
 
 from limits import run_guarded
-from yt_transcript import fetch_snippets, _format_transcript
+from yt_transcript import fetch_in_thread, fetch_snippets, limited_session, _format_transcript
 
 MAX_BODY_BYTES = 50 * 1024 * 1024  # 50 MB
 
@@ -55,11 +55,13 @@ def _yt_video_id(url):
 
 
 def _yt_api():
+    from requests import Session
     from youtube_transcript_api import YouTubeTranscriptApi
+    session = limited_session(Session)
     if YT_PROXY:
         from youtube_transcript_api.proxies import GenericProxyConfig
-        return YouTubeTranscriptApi(proxy_config=GenericProxyConfig(http_url=YT_PROXY, https_url=YT_PROXY))
-    return YouTubeTranscriptApi()
+        return YouTubeTranscriptApi(proxy_config=GenericProxyConfig(http_url=YT_PROXY, https_url=YT_PROXY), http_client=session)
+    return YouTubeTranscriptApi(http_client=session)
 
 
 def _fetch_snippets(video_id):
@@ -169,7 +171,7 @@ async def youtube(request: Request):
         chunk = YT_CHUNK_DEFAULT
 
     meta = _yt_metadata(body)
-    snippets, status = _fetch_snippets(video_id)
+    snippets, status = await fetch_in_thread(_fetch_snippets, video_id)
     transcript = _format_transcript(snippets, video_id, timecodes, chunk)
 
     if transcript:

@@ -66,16 +66,18 @@ PullMD uses the first language in the list that exists for the video, and falls 
 
 ## Check the transcript status
 
-Every YouTube response that isn't served from the cache has an `X-Transcript-Status` header:
+Every response with `X-Source: youtube` that isn't served from the cache has an `X-Transcript-Status` header:
 
 | Value | Meaning | Cached |
 | --- | --- | --- |
 | `ok` | Transcript included | Yes |
 | `none` | The video has no transcript, or is unavailable, age-restricted, or unplayable | Yes |
 | `blocked` | YouTube rate-limited or blocked the request (HTTP 429) | No, retry later |
-| `error` | The transcript fetch failed | No, retry later |
+| `error` | The transcript fetch failed, or took longer than 20 seconds | No, retry later |
 
 On `/api/stream` the same value is `transcriptStatus` in the `result` event.
+
+If the markitdown sidecar doesn't answer at all, PullMD returns the ordinary page extraction instead, without a transcript and without this header. `X-Source` is then not `youtube`, and the result isn't cached.
 
 ## Rate limits on servers
 

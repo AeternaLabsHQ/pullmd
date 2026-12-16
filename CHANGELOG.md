@@ -11,6 +11,11 @@ Self-hosters should consult [`MIGRATION.md`](./MIGRATION.md) when upgrading acro
 
 ## [Unreleased]
 
+### Fixed
+
+- **A slow YouTube transcript no longer holds up the markitdown sidecar.** The transcript fetch ran in the sidecar's event loop, so document conversions and other videos waited until YouTube answered. It now runs in a thread (pointed out by [@K-Jadeja](https://github.com/K-Jadeja) in [#117](https://github.com/AeternaLabsHQ/pullmd/pull/117)) and has a time limit: 10 seconds per request to YouTube, 20 seconds in total. After that the transcript status is `error`, and the result is not cached. Needs the new `pullmd-markitdown` image.
+- **A YouTube page without its transcript is not cached when the markitdown sidecar gives no answer.** PullMD then falls back to the ordinary page extraction, and the cache kept that result in place of the transcript. The next request tries the sidecar again, and a share link keeps its earlier version.
+
 ## [3.22.2] - 2026-11-28
 
 ### Fixed

@@ -4,7 +4,11 @@ No pytest / youtube_transcript_api / markitdown dependency — run directly:
     python3 test_youtube.py
 Exits non-zero on the first failed assertion.
 """
-from yt_transcript import fetch_snippets, _format_transcript
+import asyncio
+import threading
+import time
+
+from yt_transcript import fetch_in_thread, fetch_snippets, limited_session, _format_transcript
 
 
 # --- fake youtube_transcript_api exceptions (classified by class __name__) ---
@@ -116,6 +120,91 @@ def test_preferred_lang_miss_falls_through_to_list():
 def test_format_transcript_none_timecodes_per_snippet():
     out = _format_transcript([(0.0, "a"), (65.0, "b")], "vid", "none", 0)
     assert out == "a\n\nb", out
+
+
+def test_fetch_in_thread_keeps_the_event_loop_free():
+    release = threading.Event()
+
+    def slow_fetch(video_id):
+        release.wait(5)
+        return [(0.0, video_id)], "ok"
+
+    async def run():
+        task = asyncio.create_task(fetch_in_thread(slow_fetch, "vid", 5))
+        await asyncio.sleep(0.05)
+        # Reached while the fetch still waits: the loop is not blocked.
+        assert not task.done()
+        release.set()
+        return await task
+
+    assert asyncio.run(run()) == ([(0.0, "vid")], "ok")
+
+
+def test_fetch_in_thread_gives_up_after_the_limit():
+    release = threading.Event()
+
+    def hanging_fetch(video_id):
+        release.wait(5)
+        return [(0.0, "late")], "ok"
+
+    async def run():
+        started = time.monotonic()
+        try:
+            result = await fetch_in_thread(hanging_fetch, "vid", 0.05)
+            return result, time.monotonic() - started
+        finally:
+            release.set()
+
+    result, seconds = asyncio.run(run())
+    assert result == ([], "error"), result
+    assert seconds < 2, seconds
+
+
+class _FakeSession:
+    """Stands in for requests.Session: get() ends up in request()."""
+
+    def __init__(self):
+        self.proxies = {}
+        self.timeouts = []
+
+    def request(self, method, url, **kwargs):
+        self.timeouts.append(kwargs.get("timeout"))
+        return "response"
+
+    def get(self, url, **kwargs):
+        return self.request("GET", url, **kwargs)
+
+
+def test_limited_session_sets_a_timeout_on_every_request():
+    s = limited_session(_FakeSession, request_timeout=10, total_timeout=100)
+    assert s.get("https://example.com") == "response"
+    assert s.get("https://example.com", timeout=None) == "response"
+    assert s.get("https://example.com", timeout=3) == "response"
+    assert s.timeouts == [10, 10, 3], s.timeouts
+
+
+def test_limited_session_stops_at_the_total_limit():
+    clock = [0.0]
+    s = limited_session(_FakeSession, request_timeout=10, total_timeout=20, now=lambda: clock[0])
+    clock[0] = 15.0
+    s.get("https://example.com")
+    assert s.timeouts == [5.0], s.timeouts
+    clock[0] = 20.0
+    try:
+        s.get("https://example.com")
+    except TimeoutError:
+        pass
+    else:
+        raise AssertionError("expected TimeoutError")
+    assert len(s.timeouts) == 1, "no request after the limit"
+
+
+def test_limited_session_keeps_a_proxy_set_later():
+    # youtube_transcript_api assigns the proxies to the session it is given.
+    s = limited_session(_FakeSession, request_timeout=10, total_timeout=20)
+    s.proxies = {"https": "http://proxy:8080"}
+    s.get("https://example.com")
+    assert s.proxies == {"https": "http://proxy:8080"}
 
 
 if __name__ == "__main__":
