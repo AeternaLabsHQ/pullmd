@@ -76,6 +76,7 @@ sections relevant to a question.
 - Every sidecar is optional, and PullMD degrades gracefully without it
 - Auth modes from open homelab to multi-user, SSRF protection, rate limits, a health endpoint for Uptime Kuma
 - Per-site extraction recipes as declarative JSON
+- **Upstreams**: attach your own HTTP fetch service for sites your instance can't fetch directly (off by default)
 
 **Four ways in:** PWA · REST API · MCP server · Claude Code skill
 
