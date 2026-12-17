@@ -895,7 +895,7 @@ paths:
       operationId: getShare
       summary: Get a shared conversion
       description: |
-        Returns a cached conversion by its share id. If the copy is more than an hour old, PullMD fetches the source again first. If the source is gone, you get the last good copy, so share links keep working after the original page disappears.
+        Returns a cached conversion by its share id. If the copy is more than an hour old, PullMD fetches the source again first. If the source is gone, you get the last good copy, so share links keep working after the original page disappears. After a failed fetch, PullMD serves that copy for 10 minutes before it tries the source again.
 
         A PDF OCR conversion (`X-Source: pdf-ocr`) and an upload kept with `store=true` are snapshots: they are served as stored and never fetched again. See [Snapshots](/guides/share-links#snapshots).
 
