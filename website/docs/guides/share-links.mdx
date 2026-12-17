@@ -34,7 +34,7 @@ Uploads (`POST /api/file` and `POST /api/html`) aren't cached and have no share 
 | `GET /api` with the same URL within an hour | Served from the cache |
 | `GET /api` after an hour | Fetched again and the cache updated |
 | `/s/<id>` older than an hour | Fetched again before it's served, except [snapshots](#snapshots) |
-| `/s/<id>`, source gone when refreshing | The last good copy is served |
+| `/s/<id>`, source fails when refreshing | The last good copy is served, and the source isn't tried again for 10 minutes |
 | `nocache=true` | Always fetched again |
 
 Parameters that change the output also skip the cache: `render` (when `force` or `skip`), `extractor` (when valid), `comment_depth`, `comment_limit`, `pdf=ocr`, `yt_timecodes` and `yt_chunk`. The fresh result then replaces the cached copy. `nocache=1` works like `nocache=true`.

@@ -205,3 +205,33 @@ describe('mergeMediaFrontmatter — hackernews', () => {
     assert.ok(out.includes('published: 2026-06-10T00:00:00.000Z'));
   });
 });
+
+describe('frontmatter field upstream', () => {
+  it('emits upstream directly after extractor_reason', () => {
+    const fm = buildFrontmatter({ title: 'T', extractorReason: 'r', upstream: 'up1' }, { source: 'readability', shareId: 'abc' });
+    const lines = fm.split('\n');
+    const i = lines.indexOf('extractor_reason: r');
+    assert.ok(i >= 0);
+    assert.equal(lines[i + 1], 'upstream: up1');
+    assert.equal(lines[i + 2], 'share_id: abc');
+  });
+
+  it('is dropped when PULLMD_FRONTMATTER_FIELDS does not list it', () => {
+    const p = process.env.PULLMD_FRONTMATTER_FIELDS;
+    process.env.PULLMD_FRONTMATTER_FIELDS = 'title';
+    try {
+      const fm = buildFrontmatter({ title: 'T', upstream: 'up1' }, { source: 'readability' });
+      assert.ok(fm.includes('title: T'));
+      assert.ok(!fm.includes('upstream:'));
+    } finally {
+      if (p === undefined) delete process.env.PULLMD_FRONTMATTER_FIELDS; else process.env.PULLMD_FRONTMATTER_FIELDS = p;
+    }
+  });
+
+  it('is a known and reserved field (a recipe cannot set it)', () => {
+    assert.ok(KNOWN_FRONTMATTER_FIELDS.has('upstream'));
+    assert.ok(RESERVED_FRONTMATTER_FIELDS.has('upstream'));
+    const fm = buildFrontmatter({ title: 'T', recipeFields: { upstream: 'forged' } }, { source: 'readability' });
+    assert.ok(!fm.includes('upstream:'));
+  });
+});

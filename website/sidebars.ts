@@ -42,6 +42,7 @@ const sidebars: SidebarsConfig = {
         'self-hosting/authentication',
         'self-hosting/ssrf-protection',
         'self-hosting/monitoring',
+        'self-hosting/upstreams',
       ],
     },
     {

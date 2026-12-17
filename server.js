@@ -14,9 +14,10 @@ import { mcpHandler } from './lib/mcp.js';
 import { refreshShareEntry as refreshShare } from './lib/share-refresh.js';
 import { recentHistory, PUBLIC_HISTORY_DISABLED } from './lib/history.js';
 import { renderHelp, renderIndex, getSkillZip, publicUrlFor, PULLMD_VERSION } from './lib/distrib.js';
-import { getRecipeStatus, loadRecipes, applyRecipesInvalidation, computeRecipesHash } from './lib/recipes.js';
+import { getRecipeStatus, loadRecipes, applyRecipesInvalidation, computeRecipesHash, checkRecipeUpstreams } from './lib/recipes.js';
 import { assertUrlAllowed, SsrfError } from './lib/ssrf.js';
 import { BotChallengeError } from './lib/challenge.js';
+import { UpstreamError, UPSTREAM_NAME_RE, loadUpstreams, getUpstreams, resolveUpstreamsPath } from './lib/upstreams.js';
 import { createRateLimiter } from './lib/oauth/rate-limit.js';
 import { ignoredModelEnvWarning } from './lib/llm/providers.js';
 import { createLlmBudget } from './lib/llm/budget.js';
@@ -307,6 +308,13 @@ export function createApp(overrides = {}) {
   function setFilenameHeader(res, opts) {
     const name = filenameFor(opts);
     if (name) res.set('X-Suggested-Filename', name);
+  }
+
+  // Names the upstream a page was fetched through. Only a well-formed name
+  // ever reaches the header (the value comes from stored metadata too).
+  function setUpstreamHeader(res, metadata) {
+    const name = metadata?.upstream;
+    if (typeof name === 'string' && UPSTREAM_NAME_RE.test(name)) res.set('X-Upstream', name);
   }
 
   const gate = auth ? auth.requireAuth() : (req, res, next) => next();
@@ -613,6 +621,7 @@ export function createApp(overrides = {}) {
             : fm + bodyMd;
           if (ex && wantFrontmatter) md = mergeFrontmatter(md, extractFrontmatterFields(ex));
           res.set('X-Source', cached.source);
+          setUpstreamHeader(res, cachedMeta);
           res.set('X-Quality', String(cachedQuality));
           if (cached.share_id) res.set('X-Share-Id', cached.share_id);
           setFilenameHeader(res, { source: cached.source, title: outMeta.title, url, shareId: cached.share_id });
@@ -813,6 +822,11 @@ export function createApp(overrides = {}) {
       }
     }
 
+    // A client that gives up frees the upstream slot. The rest of the
+    // conversion runs on and is cached, so its next try finds the result.
+    const clientGone = new AbortController();
+    res.on('close', () => clientGone.abort(new Error('client disconnected')));
+
     try {
       const { pdfImages, hosting } = pdfImagesFor(pdf_images);
       const result = await extractWithHosting(hosting, () => extractWebFn(url, {
@@ -827,6 +841,7 @@ export function createApp(overrides = {}) {
         lang: reqLang,
         llmAllowed: llmBudget.forRequest(req),
         ...(lookup && { lookup }),
+        upstreamSignal: clientGone.signal,
       }));
 
       const { shareId, markdown: resultMd } = storeWebResult({ cache, result, hosting, url, client, userId: req.user?.id ?? null });
@@ -851,6 +866,7 @@ export function createApp(overrides = {}) {
       if (ex && wantFrontmatter) outMd = mergeFrontmatter(outMd, extractFrontmatterFields(ex));
 
       res.set('X-Source', result.source);
+      setUpstreamHeader(res, result.metadata);
       setFilenameHeader(res, {
         source: result.source,
         title: result.metadata?.title || result.title,
@@ -887,6 +903,8 @@ export function createApp(overrides = {}) {
       res.set('Content-Type', 'text/markdown; charset=utf-8');
       return res.send(outMd);
     } catch (err) {
+      // The upstream call was cancelled because nobody waits for the answer.
+      if (clientGone.signal.aborted && err === clientGone.signal.reason) return;
       if (err instanceof SsrfError) {
         // Blocked below the up-front check: a hop the page took after the
         // first (a redirect or a render-time navigation). Same answer.
@@ -898,6 +916,13 @@ export function createApp(overrides = {}) {
         // apart from a transient fetch error and skip retries.
         console.warn('Bot challenge:', err.vendor, url);
         return res.status(502).json({ error: err.message, code: 'bot_challenge', vendor: err.vendor });
+      }
+      if (err instanceof UpstreamError) {
+        // The upstream a recipe assigns to this site failed (a failed
+        // challenge chain surfaces as a bot challenge instead). Nothing is
+        // cached; the reason is from a closed list.
+        console.warn('Upstream failed:', err.upstream, err.reason, url);
+        return res.status(502).json({ error: err.message, code: 'upstream_failed', upstream: err.upstream, reason: err.reason });
       }
       // Bad input (over-nested markup, too slow to convert), not an upstream
       // failure; or no free converter.
@@ -1301,7 +1326,7 @@ export function createApp(overrides = {}) {
             const cachedQuality = qualityScore(baseMd);
             const titleMatchCached = baseMd.match(/^#\s+(.+)$/m);
             const fm = wantFrontmatter
-              ? buildFrontmatter({ title: titleMatchCached?.[1] || cached.title, sourceUrl: url, quality: cachedQuality }, { source: cached.source, shareId: cached.share_id })
+              ? buildFrontmatter({ title: titleMatchCached?.[1] || cached.title, sourceUrl: url, quality: cachedQuality, upstream: cached.metadata?.upstream }, { source: cached.source, shareId: cached.share_id })
               : '';
             send('result', {
               markdown: wantFrontmatter
@@ -1487,13 +1512,15 @@ export function createApp(overrides = {}) {
 
   app.get('/api/recipes/status', (req, res) => {
     const status = getRecipeStatus();
-    const ok = status.rejected === 0;
+    const unknownUpstreams = status.unknownUpstreams || [];
+    const ok = status.rejected === 0 && unknownUpstreams.length === 0;
     res.json({
       ok,
       loaded:   status.loaded,
       rejected: status.rejected,
       sources:  status.sources,
       filteredFrontmatterFields: status.filteredFrontmatterFields || [],
+      unknownUpstreams,
     });
   });
 
@@ -1648,7 +1675,9 @@ if (isDirectRun || process.argv[1]?.endsWith('server.js')) {
     || (fs.existsSync(path.resolve(process.cwd(), 'data/site-recipes.json'))
           ? path.resolve(process.cwd(), 'data/site-recipes.json')
           : null);
+  loadUpstreams({ path: resolveUpstreamsPath(), explicit: Boolean(process.env.PULLMD_UPSTREAMS_FILE) });
   loadRecipes({ defaultPath: defaultRecipesPath, userPath: userRecipesPath });
+  checkRecipeUpstreams(getUpstreams().all.map((u) => u.name));
   validateFrontmatterFields();
 
   const modelEnvWarning = ignoredModelEnvWarning(process.env);

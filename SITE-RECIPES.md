@@ -179,7 +179,7 @@ match is collected and **merged** into one effective recipe. The merge rules:
 | `select.remove` | Arrays **concatenate**. |
 | `select.content` | Arrays **concatenate**. |
 | `extractor` | Scalar, **last-wins**. |
-| each `fetch.*` key (`render`, `wait_for`, `wait_timeout_ms`, `mobile_ua`, `pdf`) | Merged **per key**, last-wins on a per-key collision. Setting `wait_for` in one recipe and `mobile_ua` in another gives you both. |
+| each `fetch.*` key (`render`, `wait_for`, `wait_timeout_ms`, `mobile_ua`, `pdf`, `upstream`) | Merged **per key**, last-wins on a per-key collision. Setting `wait_for` in one recipe and `mobile_ua` in another gives you both. |
 | `frontmatter.jsonld` | Scalar, **last-wins**. |
 | `frontmatter.fields` | Merged **key-wise**: disjoint keys from several recipes all apply; on a colliding key the later recipe wins. |
 
@@ -274,6 +274,7 @@ All keys optional; the object is strict.
 | `wait_timeout_ms` | integer | `0`–`15000` | Max time to wait for `wait_for`. Only takes effect when the page is rendered. |
 | `mobile_ua` | boolean | — | Render with a mobile User-Agent (some sites serve a lighter, cleaner mobile DOM). Only takes effect when the page is rendered. |
 | `pdf` | `"ocr"` | — | For PDF URLs, route through the high-quality OCR tier (if the operator configured an OCR provider) instead of the default document path. |
+| `upstream` | string | `^[a-z0-9][a-z0-9-]{0,31}$` | Fetch matching pages through this upstream (an operator's own fetch service) instead of PullMD's own fetch, with no fallback. A name that is not loaded fails those requests with `upstream_failed` / `not_configured` and shows under `unknownUpstreams` in `/api/recipes/status`. See the [Upstreams](https://aeternalabshq.github.io/pullmd/self-hosting/upstreams) guide. |
 
 ### `extractor` values
 

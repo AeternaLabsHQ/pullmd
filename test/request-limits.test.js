@@ -425,7 +425,7 @@ describe('share refresh while the paid tier budget is used up', () => {
     assert.equal(fetches, 1);
   });
 
-  it('retries on the next hit after a transient failure that is not budget related', async () => {
+  it('a transient failure that is not budget related waits too, but keeps the age of the copy', async () => {
     const { cache, shareId } = agedImageShare();
     let fetches = 0;
     const extractWebStub = async () => {
@@ -437,7 +437,10 @@ describe('share refresh while the paid tier budget is used up', () => {
       await fetch(`${base}/s/${shareId}`);
       await fetch(`${base}/s/${shareId}`);
     });
-    assert.equal(fetches, 2);
+    // The shorter wait (REFRESH_RETRY_MS) is covered in share-refresh-retry.test.js.
+    assert.equal(fetches, 1);
+    const age = Date.now() - new Date(cache.getByShareId(shareId).created_at + 'Z').getTime();
+    assert.ok(age > 60 * 60 * 1000, 'the copy still counts as stale, so the retry is not an hour away');
   });
 
   it('extractWeb marks a budget fallback as budgetDeferred', async () => {

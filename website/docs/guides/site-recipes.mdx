@@ -65,7 +65,8 @@ PullMD ships with nine built-in recipes, including recipes for GitHub issues, Bo
         { "path": "/app/site-recipes.default.json", "loaded": 9, "rejected": 0 },
         { "path": "/data/site-recipes.json", "loaded": 1, "rejected": 0 }
       ],
-      "filteredFrontmatterFields": []
+      "filteredFrontmatterFields": [],
+      "unknownUpstreams": []
     }
     ```
 
@@ -86,7 +87,7 @@ When a recipe file changes, PullMD ignores cached conversions made before the ne
 
 A recipe applies when both `host` and `path` match the URL.
 
-- **`host`**: a host name or a list of them. `*` matches anything, including dots. `*.example.com` matches subdomains but not `example.com`. Matching ignores case.
+- **`host`**: a host name or a list of them. `*` matches anything, including dots. `*.example.com` matches subdomains but not `example.com`. Matching ignores case and a trailing dot on the host name (`example.com.`).
 - **`path`**: a pattern for the URL path. `*` matches one path segment; `**` matches any depth. `/docs/**` matches `/docs/a/b` but not `/docs`. Defaults to `/**`, which matches every path. Matching is case-sensitive.
 
 Every matching recipe applies. PullMD combines lists such as `select.remove` and `preprocess`, and takes single values such as `extractor` from the last matching recipe. Built-in recipes load first, then yours.
@@ -98,7 +99,7 @@ Every matching recipe applies. PullMD combines lists such as `select.remove` and
 | `name` | Required. Id shown in the logs. If two recipes in one file share a name, the later one replaces the earlier one and the log warns. |
 | `host` | Required. Host pattern or list of patterns. |
 | `path` | Path pattern. Default `/**`. |
-| `fetch` | `render` (`force` or `skip`), `wait_for` (CSS selector to wait for), `wait_timeout_ms` (up to `15000`), `mobile_ua` (render as a phone), `pdf` (`ocr`). |
+| `fetch` | `render` (`force` or `skip`), `wait_for` (CSS selector to wait for), `wait_timeout_ms` (up to `15000`), `mobile_ua` (render as a phone), `pdf` (`ocr`), `upstream` (the name of an [upstream](/self-hosting/upstreams) that fetches the site in place of PullMD). |
 | `select.remove` | CSS selectors to delete before extraction. |
 | `select.content` | CSS selectors that are the article body. Replaces the extractor's own guess. |
 | `preprocess` | HTML edits that run in order before extraction: `remove-attr`, `remove-class`, `remove-element`, `unwrap`, `replace-with-text`, `prepend-text`, `grid-to-table` (with an optional `columns` count, `1` to `100`). |
@@ -108,9 +109,11 @@ Every matching recipe applies. PullMD combines lists such as `select.remove` and
 
 A recipe with an unknown field is rejected.
 
+A recipe with `fetch.upstream` sends every matching page through that upstream, with no fallback to PullMD's own fetch. If no upstream of that name is loaded, the recipe stays in use, its pages fail with `upstream_failed` and the reason `not_configured`, and `/api/recipes/status` lists it under `unknownUpstreams` with `"ok": false`. See [Upstreams](/self-hosting/upstreams#assign-a-site-with-a-recipe).
+
 ## When a recipe does nothing
 
-Recipes apply to web pages, and to HTML you send to `POST /api/html` with `url` set. Check the `X-Source` header of the result: a recipe runs only when it's `readability`, `readability-fallback`, `trafilatura`, `playwright`, `coverage-guard`, `article-series` or `recipe-content`. Results from `cloudflare`, `reddit`, `hackernews`, `youtube`, `markitdown`, `pdf-ocr`, `image-caption`, `audio-transcript` or `media-link` never reach the recipe step.
+Recipes apply to web pages, and to HTML you send to `POST /api/html` with `url` set. Check the `X-Source` header of the result: a recipe runs only when it's `readability`, `readability-fallback`, `trafilatura`, `playwright`, `coverage-guard`, `article-series` or `recipe-content`. Results from `cloudflare`, `reddit`, `hackernews`, `youtube`, `markitdown`, `pdf-ocr`, `image-caption`, `audio-transcript` or `media-link` never reach the recipe step. `fetch.upstream` is the exception: it decides how the URL is fetched, so it applies to YouTube pages and documents as well.
 
 When you force a render, write selectors against the rendered page in your browser's inspector. The page source can differ.
 

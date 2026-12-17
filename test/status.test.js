@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { healthUrl, createStatusChecker, MIN_PLAYWRIGHT_POLICY } from '../lib/status.js';
 
 const ENV = {
@@ -286,5 +287,133 @@ describe('createStatusChecker', () => {
     clock += 1;
     assert.equal((await check()).ok, true);
     assert.equal(fetch.calls.length, 6, 'one new round once the TTL has passed');
+  });
+});
+
+describe('createStatusChecker with upstreams', () => {
+  const makeUpstream = (over = {}) => {
+    const u = { name: 'up1', type: 'http_fetcher', endpoint: 'http://fetcher:8080/fetch', ...over };
+    Object.defineProperty(u, 'secret', { value: 's3cret-token', enumerable: false });
+    return u;
+  };
+  const check = (fetch, upstreams) => createStatusChecker({ fetch, env: {}, upstreams: () => upstreams })();
+
+  it('lists a healthy upstream with name, type and status only', async () => {
+    const fetch = fakeFetch(() => reply());
+    const status = await check(fetch, [makeUpstream()]);
+
+    assert.deepEqual(status.upstreams, [{ name: 'up1', type: 'http_fetcher', status: 'ok' }]);
+  });
+
+  it('reports an unreachable upstream as down without touching ok', async () => {
+    const fetch = fakeFetch(() => { throw new TypeError('fetch failed'); });
+    const status = await check(fetch, [makeUpstream()]);
+
+    assert.deepEqual(status.upstreams, [
+      { name: 'up1', type: 'http_fetcher', status: 'down', error: 'unreachable' },
+    ]);
+    assert.equal(status.ok, true);
+  });
+
+  it('reports a failing health answer with its http status', async () => {
+    const fetch = fakeFetch(() => reply({}, 500));
+    const status = await check(fetch, [makeUpstream()]);
+
+    assert.deepEqual(status.upstreams, [
+      { name: 'up1', type: 'http_fetcher', status: 'down', error: 'http 500' },
+    ]);
+    assert.equal(status.ok, true);
+  });
+
+  it('omits the upstreams field when none is configured', async () => {
+    const fetch = fakeFetch(() => reply());
+    const status = await check(fetch, []);
+
+    assert.equal('upstreams' in status, false);
+  });
+
+  it('probes the health URL without an Authorization header', async () => {
+    const seen = [];
+    const fetch = async (url, opts) => { seen.push({ url, opts }); return reply(); };
+    await check(fetch, [makeUpstream()]);
+
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].url, 'http://fetcher:8080/health');
+    assert.equal(seen[0].opts.headers, undefined);
+    assert.equal(JSON.stringify(seen[0].opts).toLowerCase().includes('authorization'), false);
+  });
+
+  it('never puts the secret or the endpoint host into the status', async () => {
+    // The type is "http_fetcher", so the host needs a name that is not a substring of it.
+    const hosted = () => makeUpstream({ endpoint: 'http://svc-host.internal:8080/fetch' });
+    const down = await check(fakeFetch(() => { throw new TypeError('getaddrinfo ENOTFOUND svc-host.internal'); }), [hosted()]);
+    const up = await check(fakeFetch(() => reply()), [hosted()]);
+
+    for (const status of [down, up]) {
+      const text = JSON.stringify(status);
+      assert.equal(text.includes('s3cret-token'), false);
+      assert.equal(text.includes('svc-host'), false);
+      assert.equal(text.includes('8080'), false);
+      assert.equal(text.includes('latencyMs'), false, 'no latency for upstreams');
+    }
+  });
+
+  it('probes sidecars and upstreams side by side', async () => {
+    const fetch = fakeFetch((url) => {
+      if (url.includes('fetcher')) throw new TypeError('fetch failed');
+      return reply();
+    });
+    const status = await createStatusChecker({ fetch, env: ENV, upstreams: () => [makeUpstream()] })();
+
+    assert.equal(status.ok, true);
+    assert.equal(Object.keys(status.services).length, 3);
+    assert.equal(status.upstreams[0].status, 'down');
+  });
+
+  it('refuses redirects for an upstream probe but not for a sidecar probe', async () => {
+    const seen = [];
+    const fetch = async (url, opts) => { seen.push({ url, opts }); return reply(); };
+    await createStatusChecker({ fetch, env: ENV, upstreams: () => [makeUpstream()] })();
+
+    const upstreamCall = seen.find((c) => c.url === 'http://fetcher:8080/health');
+    assert.equal(upstreamCall.opts.redirect, 'error');
+    const sidecarCalls = seen.filter((c) => c.url !== 'http://fetcher:8080/health');
+    assert.equal(sidecarCalls.length, 3);
+    for (const c of sidecarCalls) assert.equal('redirect' in c.opts, false, c.url);
+  });
+
+  it('counts a 2xx as ok for an upstream whatever the body says', async () => {
+    const notJson = { ok: true, status: 200, json: async () => { throw new SyntaxError('not json'); } };
+    const okFalse = await check(fakeFetch(() => reply({ ok: false })), [makeUpstream()]);
+    const text = await check(fakeFetch(() => notJson), [makeUpstream()]);
+
+    assert.deepEqual(okFalse.upstreams, [{ name: 'up1', type: 'http_fetcher', status: 'ok' }]);
+    assert.deepEqual(text.upstreams, [{ name: 'up1', type: 'http_fetcher', status: 'ok' }]);
+  });
+
+  it('does not follow a redirect from the upstream health path', async () => {
+    let hits = 0;
+    const target = http.createServer((req, res) => { hits += 1; res.end('{"ok":true}'); });
+    await new Promise((resolve) => target.listen(0, '127.0.0.1', resolve));
+    const targetUrl = `http://127.0.0.1:${target.address().port}/internal`;
+    const redirector = http.createServer((req, res) => {
+      res.writeHead(302, { Location: targetUrl });
+      res.end();
+    });
+    await new Promise((resolve) => redirector.listen(0, '127.0.0.1', resolve));
+    try {
+      const upstream = makeUpstream({ endpoint: `http://127.0.0.1:${redirector.address().port}/fetch` });
+      const status = await createStatusChecker({ env: {}, upstreams: () => [upstream] })();
+
+      assert.deepEqual(status.upstreams, [
+        { name: 'up1', type: 'http_fetcher', status: 'down', error: 'unreachable' },
+      ]);
+      assert.equal(hits, 0, 'the redirect target received no request');
+    } finally {
+      for (const server of [redirector, target]) {
+        server.closeAllConnections();
+        await new Promise((resolve) => server.close(resolve));
+      }
+    }
   });
 });

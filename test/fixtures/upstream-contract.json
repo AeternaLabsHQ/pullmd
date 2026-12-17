@@ -1,0 +1,202 @@
+{
+  "response": {
+    "valid": [
+      {
+        "status": 200,
+        "final_url": "https://example.com/a",
+        "content_type": "text/html; charset=utf-8",
+        "body": "<p>hi</p>"
+      },
+      {
+        "status": 200,
+        "final_url": "https://example.com/a",
+        "content_type": "application/pdf",
+        "body": "JVBERi0xLjc=",
+        "body_encoding": "base64",
+        "engine": "browser-1"
+      },
+      {
+        "status": 200,
+        "final_url": "https://example.com/a",
+        "content_type": "text/html; charset=utf-8",
+        "body": "",
+        "body_encoding": "utf8"
+      },
+      {
+        "status": 200,
+        "final_url": "https://example.com/a",
+        "content_type": "text/html; charset=utf-8",
+        "body": "<p>hi</p>",
+        "vendor_note": "extra fields are ignored"
+      },
+      {
+        "status": 100,
+        "final_url": "https://example.com/a",
+        "content_type": "text/html; charset=utf-8",
+        "body": "<p>hi</p>"
+      },
+      {
+        "status": 599,
+        "final_url": "https://example.com/a",
+        "content_type": "",
+        "body": "<p>hi</p>"
+      }
+    ],
+    "invalid": [
+      {
+        "final_url": "https://example.com/a",
+        "content_type": "text/html; charset=utf-8",
+        "body": "<p>hi</p>"
+      },
+      {
+        "status": 200,
+        "content_type": "text/html; charset=utf-8",
+        "body": "<p>hi</p>"
+      },
+      {
+        "status": 200,
+        "final_url": "https://example.com/a",
+        "body": "<p>hi</p>"
+      },
+      {
+        "status": 200,
+        "final_url": "https://example.com/a",
+        "content_type": "text/html; charset=utf-8"
+      },
+      {
+        "status": 99,
+        "final_url": "https://example.com/a",
+        "content_type": "text/html; charset=utf-8",
+        "body": "<p>hi</p>"
+      },
+      {
+        "status": 600,
+        "final_url": "https://example.com/a",
+        "content_type": "text/html; charset=utf-8",
+        "body": "<p>hi</p>"
+      },
+      {
+        "status": "200",
+        "final_url": "https://example.com/a",
+        "content_type": "text/html; charset=utf-8",
+        "body": "<p>hi</p>"
+      },
+      {
+        "status": 200.5,
+        "final_url": "https://example.com/a",
+        "content_type": "text/html; charset=utf-8",
+        "body": "<p>hi</p>"
+      },
+      {
+        "status": 200,
+        "final_url": "/relative",
+        "content_type": "text/html; charset=utf-8",
+        "body": "<p>hi</p>"
+      },
+      {
+        "status": 200,
+        "final_url": "javascript:alert(1)",
+        "content_type": "text/html; charset=utf-8",
+        "body": "<p>hi</p>"
+      },
+      {
+        "status": 200,
+        "final_url": "HTTPS://EXAMPLE.COM/",
+        "content_type": "text/html; charset=utf-8",
+        "body": "<p>hi</p>"
+      },
+      {
+        "status": 200,
+        "final_url": "https://example.com/a b",
+        "content_type": "text/html; charset=utf-8",
+        "body": "<p>hi</p>"
+      },
+      {
+        "status": 200,
+        "final_url": "https://example.com/a",
+        "content_type": "text/html\r\nX-Evil: 1",
+        "body": "<p>hi</p>"
+      },
+      {
+        "status": 200,
+        "final_url": "https://example.com/a",
+        "content_type": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "body": "<p>hi</p>"
+      },
+      {
+        "status": 200,
+        "final_url": "https://example.com/a",
+        "content_type": "text/html; charset=utf-8",
+        "body": 5
+      },
+      {
+        "status": 200,
+        "final_url": "https://example.com/a",
+        "content_type": "text/html; charset=utf-8",
+        "body": null
+      },
+      {
+        "status": 200,
+        "final_url": "https://example.com/a",
+        "content_type": "text/html; charset=utf-8",
+        "body": "<p>hi</p>",
+        "body_encoding": "gzip"
+      },
+      {
+        "status": 200,
+        "final_url": "https://example.com/a",
+        "content_type": "text/html; charset=utf-8",
+        "body": "<p>hi</p>",
+        "engine": 7
+      }
+    ]
+  },
+  "request": {
+    "valid": [
+      {
+        "url": "https://example.com/a",
+        "timeout_ms": 30000,
+        "request_id": "0123456789ab"
+      },
+      {
+        "url": "https://example.com/a",
+        "timeout_ms": 5000,
+        "request_id": "0123456789ab",
+        "wait_for": "article",
+        "wait_timeout_ms": 3000,
+        "mobile": true,
+        "user_agent": "Mozilla/5.0 (X11; Linux x86_64)"
+      }
+    ],
+    "invalid": [
+      {
+        "url": "https://example.com/a",
+        "timeout_ms": 30000,
+        "request_id": "0123456789ab",
+        "cookie": "a=b"
+      },
+      {
+        "timeout_ms": 30000,
+        "request_id": "0123456789ab"
+      },
+      {
+        "url": "https://example.com/a",
+        "request_id": "0123456789ab"
+      },
+      {
+        "url": "https://example.com/a",
+        "timeout_ms": 30000
+      },
+      {
+        "url": "https://example.com/a",
+        "timeout_ms": "30000",
+        "request_id": "0123456789ab"
+      },
+      {
+        "url": "https://example.com/a",
+        "timeout_ms": 30000,
+        "request_id": "NOT-HEX"
+      }
+    ]
+  }
+}

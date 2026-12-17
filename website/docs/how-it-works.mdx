@@ -49,7 +49,7 @@ The static result is sent to the Playwright sidecar when any of these is true:
 
 Override the decision per request with `render=force` or `render=skip`.
 
-If the site answers with a bot-protection challenge (Cloudflare or Bunny Shield), PullMD stops and returns `502` with `"code": "bot_challenge"`; the browser would be blocked too. If only the browser render is challenged or refused, PullMD keeps the static result and says why in `extractorReason`.
+If the site answers with a bot-protection challenge (for example Cloudflare or Bunny Shield), PullMD stops and returns `502` with `"code": "bot_challenge"`; the browser would be blocked too. If only the browser render is challenged or refused, PullMD keeps the static result and says why in `extractorReason`.
 
 ## Quality score
 
