@@ -20,7 +20,7 @@ This response shows the Playwright sidecar down:
 ```json
 {
   "ok": false,
-  "version": "3.22.2",
+  "version": "3.23.0",
   "services": {
     "trafilatura": { "status": "ok", "latencyMs": 13 },
     "playwright": { "status": "down", "error": "unreachable" },
@@ -42,7 +42,7 @@ This response shows the Playwright sidecar down:
 With [upstreams](/self-hosting/upstreams) configured, the response lists them under `upstreams`, with `name`, `type`, `status` (`ok` or `down`) and, when down, an `error`: `timeout`, `unreachable`, `misconfigured` or `http <code>`. This response shows one upstream down:
 
 ```json
-{"ok":true,"version":"3.22.2","services":{"trafilatura":{"status":"not-configured"},"playwright":{"status":"not-configured"},"markitdown":{"status":"not-configured"}},"upstreams":[{"name":"my-fetcher","type":"http_fetcher","status":"down","error":"unreachable"}]}
+{"ok":true,"version":"3.23.0","services":{"trafilatura":{"status":"not-configured"},"playwright":{"status":"not-configured"},"markitdown":{"status":"not-configured"}},"upstreams":[{"name":"my-fetcher","type":"http_fetcher","status":"down","error":"unreachable"}]}
 ```
 
 - An upstream never changes `ok` or the HTTP status: a down upstream still answers `200`. Watch its `status` field if you want an alert.

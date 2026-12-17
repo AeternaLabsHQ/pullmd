@@ -342,6 +342,7 @@
         <li><strong>Dokument-Grenzen</strong> (v3.20/v3.21) - übermäßig verschachteltes oder großes HTML/XML wird abgelehnt (<code>document_too_complex</code>), Konvertierungen laufen in Workern mit Zeit- und Speichergrenze (<code>conversion_timeout</code>).</li>
         <li><strong>amazon.de-Recipe</strong> (v3.21) - Produktseiten liefern Preis, Bewertung, Beschreibung und Datentabellen ohne Empfehlungsleisten und Rezensionen.</li>
         <li><strong>PDF-Abbildungen, gespeicherte Uploads, Panel "Erweitert"</strong> (v3.22) - <code>pdf_images</code> ersetzt Abbildungen eines OCR-PDFs durch eine Textzeile, eine Beschreibung oder das gehostete Bild (<code>PULLMD_IMAGE_HOSTING</code>); <code>store=true</code> behält ein Upload-Ergebnis mit Share-Link und Verlaufseintrag; die Web-App hat unter dem URL-Feld ein Panel <strong>Erweitert</strong> für Kommentare, YouTube, PDF-Abbildungen und Extraktion. Siehe <a href="#files">Dateien konvertieren</a> und <a href="#webapp">Web-App: Erweitert</a>.</li>
+        <li><strong>Upstreams</strong> (v3.23) - der Betreiber kann einen eigenen Fetch-Dienst anbinden, der Seiten anstelle von PullMD holt: für Seiten, die ein Recipe ihm zuweist, oder nach einer Bot-Schutz-Challenge. Die Extraktion bleibt in PullMD, der Header <code>X-Upstream</code> nennt den Dienst. Siehe <a href="https://aeternalabshq.github.io/pullmd/self-hosting/upstreams">Upstreams</a> in der Dokumentation (englisch).</li>
       </ul>
       <ul class="doc-list" lang="en">
         <li><strong>Hacker News</strong> (v3.1) - a dedicated pipeline for items, comment permalinks and listings, producing a clean nested comment tree instead of layout-table soup.</li>
@@ -364,6 +365,7 @@
         <li><strong>Document limits</strong> (v3.20/v3.21) - over-nested or oversized HTML/XML is refused (<code>document_too_complex</code>), and conversions run in workers with a time and memory limit (<code>conversion_timeout</code>).</li>
         <li><strong>amazon.de recipe</strong> (v3.21) - product pages keep price, rating, description and data tables, without recommendation rails and reviews.</li>
         <li><strong>PDF figures, stored uploads, Advanced panel</strong> (v3.22) - <code>pdf_images</code> replaces the figures of an OCR PDF with a text line, a description or the hosted image (<code>PULLMD_IMAGE_HOSTING</code>); <code>store=true</code> keeps an upload's result with a share link and a history entry; the web app has an <strong>Advanced</strong> panel under the URL field for comments, YouTube, PDF figures and extraction. See <a href="#files">Converting files</a> and <a href="#webapp">Web app: Advanced</a>.</li>
+        <li><strong>Upstreams</strong> (v3.23) - the operator can attach their own fetch service that fetches pages in place of PullMD: for sites a recipe assigns to it, or after a bot-protection challenge. The extraction stays in PullMD, and the <code>X-Upstream</code> header names the service. See <a href="https://aeternalabshq.github.io/pullmd/self-hosting/upstreams">Upstreams</a> in the documentation.</li>
       </ul>
     </section>
 

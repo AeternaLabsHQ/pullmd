@@ -7,9 +7,22 @@ description: Highlights of recent PullMD releases. The full history is in CHANGE
 
 Highlights of recent releases. Every change, with issue links, is in [CHANGELOG.md](https://github.com/AeternaLabsHQ/pullmd/blob/main/CHANGELOG.md). Before upgrading across 3.0, 3.13, 3.20 or 3.22, read [Upgrading](/self-hosting/upgrading).
 
+## 3.23.0
+
+December 17, 2026 · <Badge tone="brand">Latest</Badge>
+
+Update `pullmd-markitdown` together with `pullmd`: the YouTube time limit is in the sidecar.
+
+- You can attach your own HTTP fetch service as an upstream. It fetches a page in place of PullMD, for the sites a recipe assigns to it or after a bot challenge, and PullMD extracts the content. Off until you add an upstreams file. See [Upstreams](/self-hosting/upstreams).
+- A result fetched through an upstream carries the `X-Upstream` header and the frontmatter field `upstream`. If the assigned upstream fails, the request answers `502` with `"code": "upstream_failed"`.
+- When a [share link](/guides/share-links#how-the-cache-works) can't refresh from its source, the stored copy is served and the next try waits 10 minutes. Before, every view fetched the source again.
+- A slow [YouTube](/guides/youtube) transcript no longer holds up document conversions, and the fetch ends after 20 seconds with the status `error`. A video page without its transcript isn't cached when the MarkItDown sidecar gives no answer.
+- One more bot-protection page is reported as `bot_challenge` instead of `Page fetch failed with status 403`.
+- A [site recipe](/guides/site-recipes) also applies when the host name ends with a dot (`example.com.`).
+
 ## 3.22.2
 
-November 28, 2026 · <Badge tone="brand">Latest</Badge>
+November 28, 2026
 
 - A file served as `text/plain`, such as a raw file on `raw.githubusercontent.com`, is read as text instead of as a web page: Markdown as it is, code and data in code blocks, any other file as text. Large changelogs no longer fail with `document_too_complex`, and line breaks and `<placeholders>` survive. See [Documents](/guides/documents#convert-a-document-by-url).
 
