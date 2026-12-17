@@ -41,27 +41,25 @@ describe('login miss timing', () => {
     assert.match(hash, /t=1/);
   });
 
-  it('authenticate unknown email runs a full verify', async () => {
+  // Counted, not timed: a timing comparison fails whenever the machine is
+  // busy during one of the two measurements.
+  it('authenticate unknown email runs a full verify', async (t) => {
     const { createCache } = await import('../lib/cache.js');
     const { createAuth } = await import('../lib/auth.js');
-    // Heavier than fastOpts, so a verify clearly dominates the noise.
-    const opts = { timeCost: 2, memoryCost: 16384, parallelism: 1 };
+    const argon2 = (await import('argon2')).default;
     const cache = createCache(':memory:');
-    const auth = createAuth({ db: cache.db, mode: 'multi-user', env: {}, argon2Opts: opts });
+    const auth = createAuth({ db: cache.db, mode: 'multi-user', env: {}, argon2Opts: fastOpts });
     await auth.createUser({ email: 'known@x.y', password: 'right-password' });
-    await auth._decoyHash;
-    const median = (xs) => xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)];
-    async function time(email) {
-      const out = [];
-      for (let i = 0; i < 5; i++) {
-        const t0 = process.hrtime.bigint();
-        assert.equal(await auth.authenticate(email, 'wrong-password'), null);
-        out.push(Number(process.hrtime.bigint() - t0) / 1e6);
-      }
-      return median(out);
-    }
-    const known = await time('known@x.y');
-    const unknown = await time('ghost@x.y');
-    assert.ok(unknown >= known * 0.5, `unknown ${unknown.toFixed(2)} ms vs known ${known.toFixed(2)} ms`);
+    const decoy = await auth._decoyHash;
+    const verify = t.mock.method(argon2, 'verify');
+
+    assert.equal(await auth.authenticate('known@x.y', 'wrong-password'), null);
+    assert.equal(verify.mock.callCount(), 1);
+    assert.notEqual(verify.mock.calls[0].arguments[0], decoy);
+
+    assert.equal(await auth.authenticate('ghost@x.y', 'wrong-password'), null);
+    assert.equal(verify.mock.callCount(), 2, 'an unknown email must cost a verify as well');
+    assert.deepEqual(verify.mock.calls[1].arguments.slice(0, 2), [decoy, 'wrong-password']);
+    assert.equal(await verify.mock.calls[1].result, false);
   });
 });
