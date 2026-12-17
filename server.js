@@ -822,6 +822,11 @@ export function createApp(overrides = {}) {
       }
     }
 
+    // A client that gives up frees the upstream slot. The rest of the
+    // conversion runs on and is cached, so its next try finds the result.
+    const clientGone = new AbortController();
+    res.on('close', () => clientGone.abort(new Error('client disconnected')));
+
     try {
       const { pdfImages, hosting } = pdfImagesFor(pdf_images);
       const result = await extractWithHosting(hosting, () => extractWebFn(url, {
@@ -836,6 +841,7 @@ export function createApp(overrides = {}) {
         lang: reqLang,
         llmAllowed: llmBudget.forRequest(req),
         ...(lookup && { lookup }),
+        upstreamSignal: clientGone.signal,
       }));
 
       const { shareId, markdown: resultMd } = storeWebResult({ cache, result, hosting, url, client, userId: req.user?.id ?? null });
@@ -897,6 +903,8 @@ export function createApp(overrides = {}) {
       res.set('Content-Type', 'text/markdown; charset=utf-8');
       return res.send(outMd);
     } catch (err) {
+      // The upstream call was cancelled because nobody waits for the answer.
+      if (clientGone.signal.aborted && err === clientGone.signal.reason) return;
       if (err instanceof SsrfError) {
         // Blocked below the up-front check: a hop the page took after the
         // first (a redirect or a render-time navigation). Same answer.
