@@ -11,6 +11,10 @@ Self-hosters should consult [`MIGRATION.md`](./MIGRATION.md) when upgrading acro
 
 ## [Unreleased]
 
+### Fixed
+
+- **A self-hosted proof-of-work interstitial is reported, not extracted.** Its page arrives with HTTP `200` and no marker header, so "Making sure you're not a bot!" came back as the article. `GET /api` now answers `502` with `"code": "bot_challenge"`, nothing is cached, and with upstreams configured the `on_challenge` chain runs.
+
 ## [3.23.0] - 2026-12-17
 
 ### Added
