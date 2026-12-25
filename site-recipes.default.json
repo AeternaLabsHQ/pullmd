@@ -185,5 +185,39 @@
         "#detailBulletsWrapper_feature_div"
       ]
     }
+  },
+  {
+    "name": "gedbas-person-list",
+    "host": "gedbas.genealogy.net",
+    "path": "/person/database/**",
+    "fetch": { "user_agent": "pullmd" },
+    "preprocess": [
+      { "action": "unwrap", "selector": ".paginateButtons nav" }
+    ],
+    "select": {
+      "remove": [
+        "#bodyContent .body > div:has(+ div > .buttons)",
+        "#bodyContent .body .buttons",
+        "#bodyContent .body form",
+        "#gedbas-database"
+      ],
+      "content": ["#bodyContent > section"]
+    }
+  },
+  {
+    "name": "gedbas-person",
+    "host": "gedbas.genealogy.net",
+    "path": "/person/show/**",
+    "fetch": { "user_agent": "pullmd" },
+    "select": {
+      "remove": [
+        "#bodyContent small:has(a[href*='/search/simple'])",
+        "#gedbas-database",
+        "#gedbas-download",
+        "#gedbas-comments",
+        "#gedbas-metadata"
+      ],
+      "content": ["#bodyContent > section"]
+    }
   }
 ]

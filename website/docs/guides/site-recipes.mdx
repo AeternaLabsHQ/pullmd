@@ -17,7 +17,7 @@ Write a recipe for these problems:
 | A comparison table drawn with CSS comes out as loose words | `preprocess` with `grid-to-table` |
 | You want the author or price from the page's structured data | `frontmatter` |
 
-PullMD ships with nine built-in recipes, including recipes for GitHub issues, Booking.com, ScienceDaily, and amazon.de product pages.
+PullMD ships with eleven built-in recipes, including recipes for GitHub issues, Booking.com, ScienceDaily, amazon.de product pages, and GEDBAS person pages.
 
 ## Add your own recipe
 
@@ -99,7 +99,7 @@ Every matching recipe applies. PullMD combines lists such as `select.remove` and
 | `name` | Required. Id shown in the logs. If two recipes in one file share a name, the later one replaces the earlier one and the log warns. |
 | `host` | Required. Host pattern or list of patterns. |
 | `path` | Path pattern. Default `/**`. |
-| `fetch` | `render` (`force` or `skip`), `wait_for` (CSS selector to wait for), `wait_timeout_ms` (up to `15000`), `mobile_ua` (render as a phone), `pdf` (`ocr`), `upstream` (the name of an [upstream](/self-hosting/upstreams) that fetches the site in place of PullMD). |
+| `fetch` | `render` (`force` or `skip`), `wait_for` (CSS selector to wait for), `wait_timeout_ms` (up to `15000`), `mobile_ua` (render as a phone), `user_agent` (`pullmd`: send PullMD's own user agent instead of a browser's, for sites that challenge only browsers), `pdf` (`ocr`), `upstream` (the name of an [upstream](/self-hosting/upstreams) that fetches the site in place of PullMD). |
 | `select.remove` | CSS selectors to delete before extraction. |
 | `select.content` | CSS selectors that are the article body. Replaces the extractor's own guess. |
 | `preprocess` | HTML edits that run in order before extraction: `remove-attr`, `remove-class`, `remove-element`, `unwrap`, `replace-with-text`, `prepend-text`, `grid-to-table` (with an optional `columns` count, `1` to `100`). |
