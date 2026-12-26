@@ -190,7 +190,7 @@
     "name": "gedbas-person-list",
     "host": "gedbas.genealogy.net",
     "path": "/person/database/**",
-    "fetch": { "user_agent": "pullmd" },
+    "fetch": { "user_agent": "pullmd", "render": "skip" },
     "preprocess": [
       { "action": "unwrap", "selector": ".paginateButtons nav" }
     ],
@@ -208,7 +208,7 @@
     "name": "gedbas-person",
     "host": "gedbas.genealogy.net",
     "path": "/person/show/**",
-    "fetch": { "user_agent": "pullmd" },
+    "fetch": { "user_agent": "pullmd", "render": "skip" },
     "select": {
       "remove": [
         "#bodyContent small:has(a[href*='/search/simple'])",

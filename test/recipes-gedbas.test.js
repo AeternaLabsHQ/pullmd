@@ -88,6 +88,17 @@ describe('gedbas built-in recipes', () => {
     assert.match(seen[1], /^Mozilla\//);
   });
 
+  it('never renders a person page: the static page is complete', async () => {
+    const r = await extractWeb(PERSON_URL, {
+      recipes,
+      fetch: async () => new Response(PERSON_PAGE, { headers: { 'content-type': 'text/html' } }),
+      renderClient: async () => { throw new Error('must not render'); },
+    });
+    assert.equal(r.source, 'recipe-content');
+    assert.match(r.markdown, /Emil PROBE/);
+    assert.doesNotMatch(r.metadata.extractorReason, /render/);
+  });
+
   it('leaves the views robots.txt closes to crawlers alone', () => {
     for (const p of ['ancestors', 'descendants']) {
       assert.deepEqual(matchRecipesAgainst(recipes, new URL(`https://gedbas.genealogy.net/person/${p}/11`)).fetch, {});
