@@ -22,7 +22,9 @@ Check `GET /api/status` (are the sidecars up?) and the `X-Source` and `X-Quality
     { "error": "Site is behind a bot-protection challenge (Cloudflare); PullMD does not solve these. …", "code": "bot_challenge", "vendor": "Cloudflare" }
     ```
 
-    The site answered with a bot-protection challenge page, for example from Cloudflare or Bunny Shield ("Just a moment…", "Establishing a secure connection…"). PullMD doesn't solve these, and the headless browser is blocked by them too, so retrying won't help. Open the page in your browser, save it as HTML and send it to [`POST /api/html`](/guides/local-html).
+    The site answered with a bot-protection challenge page, for example from Cloudflare or Bunny Shield ("Just a moment…", "Establishing a secure connection…", "Making sure you're not a bot!"). PullMD doesn't solve these, and the headless browser is blocked by them too, so retrying won't help. Open the page in your browser, save it as HTML and send it to [`POST /api/html`](/guides/local-html).
+
+    Some sites challenge only clients that claim to be a browser. If the site answers PullMD's own user agent with the page, add a [site recipe](/guides/site-recipes#let-pullmd-name-itself) with `fetch.user_agent` set to `pullmd`.
 
     If you run the instance, you can attach your own fetch service as an [upstream](/self-hosting/upstreams) that PullMD tries after a challenge. When the configured upstreams fail too, the message ends with `The configured upstreams could not fetch it either.`
   </Accordion>
@@ -76,7 +78,7 @@ Check `GET /api/status` (are the sidecars up?) and the `X-Source` and `X-Quality
     Sign-in is on and the request had no valid credentials. Send an API key as `Authorization: Bearer pmd_…` (create one under **Settings** in the web app). A key from another instance, or one that was revoked, gives the same error. See [Authentication](/self-hosting/authentication#api-keys).
   </Accordion>
   <Accordion title="A setting in .env has no effect">
-    The compose files (`docker-compose.yml` and `docker-compose.traefik.yml`) pass variables to the container one by one. As of v3.23.0, `PULLMD_ALLOWED_HOSTS`, `PULLMD_ALLOW_SIGNUP`, `PULLMD_ARTICLE_SERIES`, `PULLMD_COVERAGE_GUARD`, `PULLMD_EMBEDDED_IMAGES`, `PULLMD_EMBEDDED_IMAGES_MAX`, `PULLMD_FILENAME_DATE_PREFIX` and `PULLMD_UPSTREAMS_FILE` aren't in the list. Add a line such as `- PULLMD_ALLOWED_HOSTS=${PULLMD_ALLOWED_HOSTS:-}` to the `pullmd` service.
+    The compose files (`docker-compose.yml` and `docker-compose.traefik.yml`) pass variables to the container one by one. As of v3.24.0, `PULLMD_ALLOWED_HOSTS`, `PULLMD_ALLOW_SIGNUP`, `PULLMD_ARTICLE_SERIES`, `PULLMD_COVERAGE_GUARD`, `PULLMD_EMBEDDED_IMAGES`, `PULLMD_EMBEDDED_IMAGES_MAX`, `PULLMD_FILENAME_DATE_PREFIX` and `PULLMD_UPSTREAMS_FILE` aren't in the list. Add a line such as `- PULLMD_ALLOWED_HOSTS=${PULLMD_ALLOWED_HOSTS:-}` to the `pullmd` service.
 
     Check what the container received:
 

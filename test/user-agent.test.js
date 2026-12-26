@@ -60,6 +60,22 @@ describe('user-agent — seed pool', () => {
   });
 });
 
+describe('user-agent - identify as PullMD', () => {
+  beforeEach(clearEnv);
+  afterEach(restoreEnv);
+
+  it('names PullMD, its version and the project, without a browser token', () => {
+    const ua = pickUserAgent({ identify: true });
+    assert.match(ua, /^PullMD\/\d+\.\d+\.\d+ \(\+https:\/\/github\.com\/AeternaLabsHQ\/pullmd\)$/);
+    assert.doesNotMatch(ua, /Mozilla/);
+  });
+
+  it('PULLMD_USER_AGENT still wins', () => {
+    process.env.PULLMD_USER_AGENT = 'CustomBot/2.0';
+    assert.equal(pickUserAgent({ identify: true }), 'CustomBot/2.0');
+  });
+});
+
 describe('user-agent — PULLMD_USER_AGENT override', () => {
   beforeEach(() => { clearEnv(); _resetUaPoolForTest(); });
   afterEach(() => restoreEnv());

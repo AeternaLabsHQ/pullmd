@@ -31,6 +31,21 @@ const CENTINEL_ARTICLE = `<!DOCTYPE html><html><head><title>Real article</title>
 <h1>Real article</h1>${'<p>An ordinary paragraph of the article body, long enough to count.</p>'.repeat(20)}
 </article></body></html>`;
 
+// Anubis serves its interstitial with HTTP 200 and no marker header.
+const ANUBIS_BODY = `<!doctype html><html lang="en"><head><title>Making sure you&#39;re not a bot!</title>
+<link rel="stylesheet" href="/.within.website/x/xess/xess.min.css?cachebuster=v1.28.2">
+<script id="anubis_version" type="application/json">"v1.28.2"
+</script><script id="anubis_challenge" type="application/json">{"rules":{"algorithm":"fast","difficulty":6}}
+</script></head><body id="top"><main><h1 id="title">Making sure you&#39;re not a bot!</h1><p id="status">Loading...</p>
+<script id="anubis-main" defer type="module" src="/.within.website/x/cmd/anubis/static/js/main.mjs?cacheBuster=v1.28.2"></script>
+<p>This is a measure against bots and malicious requests similar to a CAPTCHA.</p></main></body></html>`;
+
+// An article about Anubis: same title, the markup only quoted as code.
+const ANUBIS_ARTICLE = `<!DOCTYPE html><html><head><title>Making sure you're not a bot!</title></head><body><article>
+<h1>How Anubis works</h1><pre>&lt;script id="anubis_version" type="application/json"&gt; loads /.within.website/x/cmd/anubis/</pre>
+${'<p>Anubis is a proof-of-work proxy. This paragraph is ordinary prose about it.</p>'.repeat(20)}
+</article></body></html>`;
+
 const ARTICLE = `<!DOCTYPE html><html><head><title>Real article</title></head><body><article>
 <h1>Real article</h1>${'<p>Cloudflare is a CDN vendor. This paragraph is ordinary prose about it.</p>'.repeat(20)}
 </article></body></html>`;
@@ -55,6 +70,11 @@ describe('challenge detection helpers', () => {
   it('recognises the Centinel interstitial but not an article that loads its collector', () => {
     assert.equal(challengeVendorFromBody(CENTINEL_BODY), 'Centinel');
     assert.equal(challengeVendorFromBody(CENTINEL_ARTICLE), null);
+  });
+
+  it('recognises the Anubis interstitial but not an article about it', () => {
+    assert.equal(challengeVendorFromBody(ANUBIS_BODY), 'Anubis');
+    assert.equal(challengeVendorFromBody(ANUBIS_ARTICLE), null);
   });
 
   it('recognises the interstitial bodies but not prose that mentions a vendor', () => {
@@ -93,6 +113,10 @@ describe('extractWeb + /api on challenge pages', () => {
       if (req.url === '/bunny-403-header') {
         res.writeHead(403, { 'content-type': 'text/html', 'cdn-challenge': 'true' });
         return res.end(BUNNY_BODY);
+      }
+      if (req.url === '/anubis-200') {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+        return res.end(ANUBIS_BODY);
       }
       if (req.url === '/centinel-403') {
         res.writeHead(403, { 'content-type': 'text/html; charset=utf-8', 'x-centinel-request-id': 'fa55db84' });
@@ -141,6 +165,15 @@ describe('extractWeb + /api on challenge pages', () => {
 
   it('throws BotChallengeError on a Bunny Shield 403 (header)', async () => {
     await assert.rejects(extractWeb(`${base}/bunny-403-header`, opts), (err) => err instanceof BotChallengeError && err.vendor === 'Bunny Shield');
+  });
+
+  it('throws BotChallengeError on an Anubis challenge served with 200 (body sniff)', async () => {
+    await assert.rejects(extractWeb(`${base}/anubis-200`, opts), (err) => {
+      assert.ok(err instanceof BotChallengeError);
+      assert.equal(err.vendor, 'Anubis');
+      assert.equal(err.status, 200);
+      return true;
+    });
   });
 
   it('throws BotChallengeError on a Centinel 403 (header plus status)', async () => {

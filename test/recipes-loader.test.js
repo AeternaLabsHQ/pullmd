@@ -98,6 +98,12 @@ describe('RecipeSchema', () => {
     assert.equal(RecipeSchema.safeParse(recipe).success, true);
   });
 
+  it('accepts fetch.user_agent "pullmd" and no free string', () => {
+    const recipe = (user_agent) => ({ name: 'r1', host: 'a.com', fetch: { user_agent } });
+    assert.equal(RecipeSchema.safeParse(recipe('pullmd')).success, true);
+    assert.equal(RecipeSchema.safeParse(recipe('Mozilla/5.0')).success, false);
+  });
+
   it('rejects fetch.render outside the enum', () => {
     const recipe = { name: 'r1', host: 'a.com', fetch: { render: 'auto' } };
     assert.equal(RecipeSchema.safeParse(recipe).success, false);

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: PullMD API
-  version: 3.23.0
+  version: 3.24.0
   license:
     name: AGPL-3.0-or-later
     url: https://github.com/AeternaLabsHQ/pullmd/blob/main/LICENSE
@@ -179,7 +179,7 @@ components:
       properties:
         error: { type: string, description: What went wrong. }
         code: { type: string, description: 'Machine-readable reason, when there is one. `bot_challenge`: the site is behind a bot-protection challenge; retrying won''t help. `document_too_complex` (with `422`): the HTML or XML is nested too deeply or too large to parse, or its conversion ran out of memory. `conversion_timeout` (with `422`): the conversion ran longer than `PULLMD_CONVERT_TIMEOUT_MS`; retrying won''t help. `converter_busy` (with `503`): every conversion worker is busy; try again after `Retry-After`. `internal_error` (with `500`): an unexpected failure; the details are in the server log. `invalid_body` (with `400`): the request body is not valid JSON. `payload_too_large` (with `413`): the body is over the size limit. `bad_request` (with another `4xx`): the request was rejected before a route handled it. `upstream_failed` (with `502`): the upstream that fetches this site failed; see `upstream` and `reason`.' }
-        vendor: { type: string, description: 'With `bot_challenge`: who served the challenge, `Cloudflare` or `Bunny Shield`.' }
+        vendor: { type: string, description: 'With `bot_challenge`: who served the challenge, for example `Cloudflare`, `Bunny Shield` or `Anubis`.' }
         upstream: { type: string, description: 'With `upstream_failed`: the name of the upstream.' }
         reason:
           type: string
@@ -1205,7 +1205,7 @@ paths:
               schema: { $ref: '#/components/schemas/Status' }
               example: 
                 ok: true
-                version: 3.23.0
+                version: 3.24.0
                 services:
                   trafilatura: { status: ok, latencyMs: 7 }
                   playwright: { status: ok, latencyMs: 67 }
@@ -1217,7 +1217,7 @@ paths:
               schema: { $ref: '#/components/schemas/Status' }
               example: 
                 ok: false
-                version: 3.23.0
+                version: 3.24.0
                 services:
                   trafilatura: { status: ok, latencyMs: 7 }
                   playwright: { status: down, error: unreachable }

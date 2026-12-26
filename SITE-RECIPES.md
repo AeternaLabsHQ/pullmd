@@ -273,8 +273,23 @@ All keys optional; the object is strict.
 | `wait_for` | string (CSS selector) | non-empty | On a render, wait until this selector appears before capturing the DOM. Use for content injected late by JS. Only takes effect when the page is rendered. |
 | `wait_timeout_ms` | integer | `0`–`15000` | Max time to wait for `wait_for`. Only takes effect when the page is rendered. |
 | `mobile_ua` | boolean | — | Render with a mobile User-Agent (some sites serve a lighter, cleaner mobile DOM). Only takes effect when the page is rendered. |
+| `user_agent` | `"pullmd"` | — | Send `PullMD/<version> (+<project URL>)` instead of a rotating browser User-Agent. For sites that challenge only clients claiming to be a browser and let a client that names itself through. `PULLMD_USER_AGENT` takes precedence. On a render, `mobile_ua` takes precedence. |
 | `pdf` | `"ocr"` | — | For PDF URLs, route through the high-quality OCR tier (if the operator configured an OCR provider) instead of the default document path. |
 | `upstream` | string | `^[a-z0-9][a-z0-9-]{0,31}$` | Fetch matching pages through this upstream (an operator's own fetch service) instead of PullMD's own fetch, with no fallback. A name that is not loaded fails those requests with `upstream_failed` / `not_configured` and shows under `unknownUpstreams` in `/api/recipes/status`. See the [Upstreams](https://aeternalabshq.github.io/pullmd/self-hosting/upstreams) guide. |
+
+`user_agent` on a site that challenges browsers only:
+
+```json
+{
+  "name": "names-itself",
+  "host": "records.example.com",
+  "fetch": { "user_agent": "pullmd" }
+}
+```
+
+Check first that the site answers PullMD's name with the page, with
+`curl -A 'PullMD/<version> (+https://github.com/AeternaLabsHQ/pullmd)' <url>`,
+and limit `path` to what its `robots.txt` leaves open.
 
 ### `extractor` values
 

@@ -95,6 +95,12 @@ describe('mergeRecipes', () => {
     assert.equal(m.fetch.mobile_ua, true);    // from r2
   });
 
+  it('merges fetch.user_agent', () => {
+    const r1 = { fetch: { user_agent: 'pullmd' } };
+    const r2 = { fetch: { render: 'skip' } };
+    assert.deepEqual(mergeRecipes([r1, r2]).fetch, { user_agent: 'pullmd', render: 'skip' });
+  });
+
   it('fetch field last-wins on per-key conflict', () => {
     const r1 = { preprocess: [], select: { remove: [] }, fetch: { render: 'force' } };
     const r2 = { preprocess: [], select: { remove: [] }, fetch: { render: 'skip' } };
