@@ -7,7 +7,7 @@ description: Every PullMD environment variable, grouped by what it controls, wit
 
 PullMD is configured with environment variables. With Docker Compose, put them in a `.env` file next to `docker-compose.yml` and run `docker compose up -d` to apply them. Every variable is optional unless marked.
 
-<Warning title="Compose passthrough">`PULLMD_ALLOWED_HOSTS`, `PULLMD_ALLOW_SIGNUP`, `PULLMD_ARTICLE_SERIES`, `PULLMD_COVERAGE_GUARD`, `PULLMD_EMBEDDED_IMAGES`, `PULLMD_EMBEDDED_IMAGES_MAX`, `PULLMD_FILENAME_DATE_PREFIX` and `PULLMD_UPSTREAMS_FILE` (marked † below) aren't passed through by the compose files as of v3.23.0. Add a line for each one you use to the `pullmd` service's `environment:` list, for example `- PULLMD_ALLOWED_HOSTS=${PULLMD_ALLOWED_HOSTS:-}`.</Warning>
+<Warning title="Compose passthrough">`PULLMD_ALLOWED_HOSTS`, `PULLMD_ALLOW_SIGNUP`, `PULLMD_ARTICLE_SERIES`, `PULLMD_COVERAGE_GUARD`, `PULLMD_EMBEDDED_IMAGES`, `PULLMD_EMBEDDED_IMAGES_MAX`, `PULLMD_FILENAME_DATE_PREFIX` and `PULLMD_UPSTREAMS_FILE` (marked † below) aren't passed through by the compose files as of v3.24.0. Add a line for each one you use to the `pullmd` service's `environment:` list, for example `- PULLMD_ALLOWED_HOSTS=${PULLMD_ALLOWED_HOSTS:-}`.</Warning>
 
 ## Server
 

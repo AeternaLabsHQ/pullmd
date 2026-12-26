@@ -109,6 +109,26 @@ Every matching recipe applies. PullMD combines lists such as `select.remove` and
 
 A recipe with an unknown field is rejected.
 
+### Let PullMD name itself
+
+PullMD sends a browser user agent by default. Some sites challenge only clients that claim to be a browser and answer a client that gives its own name. Check with `curl` whether the site is one of them:
+
+```bash
+curl -A 'PullMD/3.24.0 (+https://github.com/AeternaLabsHQ/pullmd)' 'https://records.example.com/list'
+```
+
+If you get the page and not the challenge, let the recipe send that name:
+
+```json
+{
+  "name": "names-itself",
+  "host": "records.example.com",
+  "fetch": { "user_agent": "pullmd" }
+}
+```
+
+`pullmd` is the only value. The version in the name is the one your instance runs. `PULLMD_USER_AGENT` takes precedence, and so does `mobile_ua` when the page is rendered. Limit `path` to what the site's `robots.txt` leaves open.
+
 A recipe with `fetch.upstream` sends every matching page through that upstream, with no fallback to PullMD's own fetch. If no upstream of that name is loaded, the recipe stays in use, its pages fail with `upstream_failed` and the reason `not_configured`, and `/api/recipes/status` lists it under `unknownUpstreams` with `"ok": false`. See [Upstreams](/self-hosting/upstreams#assign-a-site-with-a-recipe).
 
 ## When a recipe does nothing

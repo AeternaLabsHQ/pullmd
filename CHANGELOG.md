@@ -11,6 +11,8 @@ Self-hosters should consult [`MIGRATION.md`](./MIGRATION.md) when upgrading acro
 
 ## [Unreleased]
 
+## [3.24.0] - 2026-12-26
+
 ### Added
 
 - **Site recipes can let PullMD name itself: `fetch.user_agent: "pullmd"`.** PullMD then sends `PullMD/<version>` with the project URL instead of a rotating browser User-Agent. Some sites challenge only clients that claim to be a browser and answer one that names itself. `"pullmd"` is the only value; `PULLMD_USER_AGENT` still takes precedence.
